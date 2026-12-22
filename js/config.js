@@ -15,10 +15,18 @@ export const KINDS={
  jelly:{n:'Jellyfringe',hp:2,T:8,cost:2,from:4,d:'Never sits still. Sparks love it: they jump on to someone else.'},
  crab:{n:'Big Claw',hp:3,T:9,cost:3,from:6,d:'Blocks straight lines with that claw. Circle it and the claw drops.'},
  basher:{n:'Toothy Basher',hp:5,T:11,cost:4,from:8,atk:2,d:'Slow, but it hits twice as hard. Smack it while it winds up!'},
+ puffer:{n:'Puffball',hp:2,T:9,cost:2,from:7,atk:2,d:'Small, smug and getting bigger. Pop it before it bursts, or the spikes cost you two hearts.'},
+ nurse:{n:'Nurse Star',hp:2,T:10,cost:2,from:9,d:'Patches up everyone around her. Pop her first.'},
+ blot:{n:'Blotto',hp:3,T:9,cost:2.5,from:11,d:'Spits blots over the page and drinks your ink. Remember what was under there.'},
+ urchin:{n:'Pincushion',hp:2,T:10,cost:2,from:12,d:'Touch it with a line and your ink spills. Circle it, spark it or blow it up.'},
+ shark:{n:'Eraser Shark',hp:4,w:2,T:10,cost:3.5,from:13,d:'A pink eraser with teeth. Swims along its row and rubs out whatever you are drawing there.'},
+ mug:{n:'Mugsy',hp:3,T:9,cost:3,from:14,d:'A hermit crab in a chipped mug. Hit him when he peeks, or crack the mug with an explosion.'},
+ eel:{n:'Zigzeel',hp:6,w:3,T:11,cost:4,from:16,d:'Three squares long. Draw along him: the longer the line, the more it hurts.'},
  boss_eyes:{n:'The Evil Eyes',hp:14,T:9,boss:1,d:'Two giant fish pretending to be one giant face. Only the open eye can be hurt.'},
  boss_claw:{n:'King Claw',hp:18,T:9,boss:1,atk:2,d:'All claw. Circle him to make him drop his guard.'},
- boss_chomp:{n:'Captain Chomp',hp:22,T:10,boss:1,atk:2,d:'Pop his two fists first, then go for the teeth.'}};
-export const BOSSES=['boss_eyes','boss_claw','boss_chomp'];
+ boss_chomp:{n:'Captain Chomp',hp:22,T:10,boss:1,atk:2,d:'Pop his two fists first, then go for the teeth.'},
+ boss_spill:{n:'The Big Spill',hp:26,T:10,boss:1,atk:2,d:'An octopus the size of an accident. Cut off her four arms before she covers the page.'}};
+export const BOSSES=['boss_eyes','boss_claw','boss_chomp','boss_spill'];
 // Grammar: what each part of a drawing does. i = icon strokes in 0..1.
 const ring=(r,n=24)=>Array.from({length:n+1},(_,i)=>[.5+r*Math.cos(i/n*6.2832),.5+r*Math.sin(i/n*6.2832)]);
 export const GRAMMAR=[

@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>Monster gallery</title><style>body{margin:0;background:#fdfcf6}</style><canvas id="c"></canvas>
+<!-- ?k=ghost,crab kinds · s=150 big size · th=0..3 paper · t=400 freeze time · st=idle,hit states · pair=1 fish face off · bench=1 frame time for 15 monsters -->
+<script type="module">
+import {drawMonster} from '../js/art/monsters.js';import {THEMES} from '../js/art/palette.js';import {KINDS} from '../js/config.js';
+const q=new URLSearchParams(location.search),kinds=(q.get('k')||Object.keys(KINDS).join()).split(','),T=THEMES[+q.get('th')||0],big=+q.get('s')||130,freeze=q.get('t'),c=document.getElementById('c'),x=c.getContext('2d');
+const ST={idle:{},wind:{wind:1,t:300},attack:{atk:.8,t:0},hit:{fl:.9},trapped:{trap:1500},wet:{wet:2000},burn:{burn:1},angry:{angry:1},'low hp':{hp:1},dead:{dead:1,dt:250}};
+const EX={ghost:{bubble:{bubble:true}},crab:{'guard off':{guard:false}},puffer:{'half puffed':{puff:.5},'about to burst':{puff:1,wind:.6}},mug:{hiding:{hide:true}},nurse:{healing:{heal:1}},boss_eyes:{'left open':{open:0},'right open':{open:1}},boss_chomp:{'one fist':{fists:[0,4]},'no fists':{fists:[0,0]}},boss_spill:{'two arms':{arms:[4,0,4,0]}}};
+const names=q.get('st')?.split(','),rows=kinds.filter(k=>KINDS[k]).map(k=>{const S={...ST,...EX[k]};return{k,S:Object.entries(S).filter(([n])=>!names||names.includes(n)),w:KINDS[k].w||(KINDS[k].boss?2:1),h:KINDS[k].h||(KINDS[k].boss?2:1)}});
+const cw=r=>big*(r.w+.45),rh=r=>big*(r.h+.45)+90,W=Math.max(...rows.map(r=>cw(r)*r.S.length))+20,H=rows.reduce((a,r)=>a+rh(r),0)+20,D=devicePixelRatio;c.width=W*D;c.height=H*D;c.style.width=W+'px';
+const mk=(r,p,i,j)=>({id:i*2+j*2,kind:r.k,w:r.w,h:r.h,hp:3,max:5,t:4000,T:8000,face:j%2?1:-1,guard:true,open:0,fists:[4,4],arms:[4,4,4,4],puff:.15,...p});
+function f(now){const t=freeze?+freeze:now;x.setTransform(D,0,0,D,0,0);x.fillStyle=T.paper;x.fillRect(0,0,W,H);x.strokeStyle=T.line;x.lineWidth=1.5;x.beginPath();for(let y=24;y<H;y+=24){x.moveTo(0,y);x.lineTo(W,y)}x.stroke();
+ let Y=0;const o={theme:T,look:[-.6,.5]};rows.forEach((r,i)=>{r.S.forEach(([n,p],j)=>{const X=10+cw(r)*(j+.5),e=mk(r,p,i,j);x.save();x.translate(X,Y+big*(r.h/2+.3));drawMonster(x,e,big,t,o);x.restore();x.save();x.translate(X,Y+big*(r.h+.45)+40);drawMonster(x,e,60/Math.max(1,r.h),t,o);x.restore();x.fillStyle=T.pen;x.font='12px sans-serif';x.fillText(r.k+' · '+n,X-cw(r)/2+6,Y+14)});Y+=rh(r)});
+ if(!freeze)requestAnimationFrame(f)}
+if(q.get('bench')){const run=(n,t0)=>{let worst=0;const a=performance.now();for(let i=0;i<n;i++){const z=performance.now();for(let j=0;j<15;j++){const r=rows[j%rows.length];x.save();x.translate(100+j*20,200);drawMonster(x,mk(r,{},j,j),65,t0+i*16.7,{theme:T});x.restore()}worst=Math.max(worst,performance.now()-z)}x.getImageData(0,0,1,1);return((performance.now()-a)/n).toFixed(2)+' ms average, '+worst.toFixed(1)+' ms worst'};document.title='15 monsters. first 2 s: '+run(120,0)+'. after: '+run(120,3000);document.body.prepend(document.title)}
+else requestAnimationFrame(f)
+</script>
