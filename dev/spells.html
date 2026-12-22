@@ -1,0 +1,80 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spell sheet</title>
+<style>body{margin:0;background:#f6d978;font:13px sans-serif;color:#33231a;overflow-x:hidden}canvas{display:block;touch-action:none}
+#bar{padding:4px 8px;display:flex;flex-wrap:wrap;gap:4px}button{font:inherit;border:2px solid #33231a;background:#fff;border-radius:3px;padding:5px 7px;color:#33231a}button.on{background:#8fd02e}</style>
+<canvas id="c"></canvas><div id="bar"></div>
+<!-- Draw with the pointer. From the console: dev.hold() stops time, dev.spell('star'), dev.step(260) shows that beat. -->
+<script type="module">
+import {G,settings,V} from '../js/state.js';
+import {CFG,GRAMMAR,MASTERS,STICKERS} from '../js/config.js';
+import {on} from '../js/bus.js';
+import * as combat from '../js/combat.js';
+import {analyze} from '../js/grammar.js';
+import {castDrawing,preview,updateSpells} from '../js/spells.js';
+import {updateFx,drawFx,drawFxUnder,clearFx,float} from '../js/art/fx.js';
+import {drawMonster} from '../js/art/monsters.js';
+import {penText} from '../js/art/letters.js';
+import {THEMES,PAL} from '../js/art/palette.js';
+import {inside} from '../js/util.js';
+
+const T=THEMES[0],N=4,c=document.getElementById('c'),x=c.getContext('2d'),bar=document.getElementById('bar');
+let strokes=[],cur=null,idle=null,label='',seen=null,seenT=0,held=false,show=true,auto=true,time=0,log=[];
+const mk=(id,kind,col,row,p={})=>{const w=p.w||1,h=p.h||1;return{id,kind,c:col,r:row,w,h,x:(col+w/2)/N,y:(row+h/2)/N,hp:p.hp||6,max:p.hp||6,t:6000,T:9000,wind:0,fl:0,atk:0,trap:0,wet:0,burn:0,face:col<2?1:-1,guard:kind=='crab',puff:.2,...p}};
+const CAST=[[1,'fish',0,0],[3,'fish',1,0],[5,'crab',3,0],[7,'jelly',0,1],[9,'ghost',2,1,{bubble:true}],[11,'urchin',3,2],[13,'puffer',0,2],[15,'eel',1,3,{w:3,hp:9}]];
+function reset(){combat.newGame?.({seed:7});Object.assign(G,{state:'play',hp:5,maxHp:5,sh:0,ink:CFG.ink.max,stickers:G.stickers||{},blots:[],found:MASTERS.map(m=>m.k),look:[.5,.9],
+  page:{n:N,w:6,boss:0,theme:T,es:CAST.map(a=>mk(...a))}});strokes=[];cur=null;idle=null;seen=null;log=[];clearFx()}
+on('hit',(e,amount,src)=>{log.push({kind:e.kind,amount:+amount.toFixed(2),src});float(e.x+(Math.random()-.5)*.08,e.y-.07,(Math.round(amount*10)/10)+'',src=='line'?'#ffffff':'#f9d648',17)});
+
+function cast(){if(!strokes.length)return;log=[];const a=castDrawing(strokes);seen=a;seenT=2600;label=a.name;strokes=[];cur=null;idle=null;return a}
+// a template from config, placed on the page with a little hand wobble
+function ink(k){
+ const tpl=(GRAMMAR.find(g=>g.k==k)||MASTERS.find(m=>m.k==k)).i;
+ const at={line:[.5,.14,.9],corner:[.34,.3,.5],loop:[.125,.625,.34],cross:[.375,.125,.4],beam:[.5,.375,.9],zigzag:[.5,.3,.85],star:[.5,.45,.7],hash:[.5,.375,.75],infinity:[.5,.375,.85],spiral:[.5,.45,.7],sun:[.625,.45,.55]}[k]||[.5,.5,.7];
+ return tpl.map((s,j)=>{const o=[];for(let i=1;i<s.length;i++)for(let q=0;q<(s.length<6?20:2);q++){const f=q/(s.length<6?20:2),X=s[i-1][0]+(s[i][0]-s[i-1][0])*f,Y=s[i-1][1]+(s[i][1]-s[i-1][1])*f;o.push([X,Y])}o.push(s[s.length-1]);
+   return o.map(([u,v],i)=>[at[0]+(u-.5)*at[2]+.004*Math.sin(i/6+j),at[1]+(v-.5)*at[2]+.004*Math.cos(i/7+j)])})}
+function spell(k){strokes=ink(k);return cast()}
+
+const pt=e=>{const r=c.getBoundingClientRect();return[Math.min(1,Math.max(0,(e.clientX-r.left-V.bx)/V.S)),Math.min(1,Math.max(0,(e.clientY-r.top-V.by)/V.S))]};
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);cur=[pt(e)];strokes.push(cur);idle=null;seen=null};
+c.onpointermove=e=>{G.look=pt(e);if(!cur)return;const p=pt(e),l=cur[cur.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])<.004)return;cur.push(p);label=preview(strokes)};
+c.onpointerup=c.onpointercancel=()=>{if(!cur)return;if(cur.length<2)strokes.pop();cur=null;if(strokes.length){label=preview(strokes);idle=auto?CFG.idle:null}};
+addEventListener('keydown',e=>{if(e.code=='Space'){e.preventDefault();cast()}});
+
+const btn=(t,f,cls)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>f(b);b.className=cls||'';bar.append(b);return b};
+btn('Cast',cast);for(const g of[...GRAMMAR,...MASTERS])btn(g.n,()=>spell(g.k));
+btn('Reset',reset);btn('Features',b=>b.classList.toggle('on',show=!show),'on');btn('Auto-cast',b=>b.classList.toggle('on',auto=!auto),'on');btn('Calm',b=>b.classList.toggle('on',settings.calm=!settings.calm),settings.calm?'on':'');
+for(const k of['nib','socks','bang','wrap','crayon','wet','mirror','carbon','marker'])btn(STICKERS[k].n+' 0',b=>{G.stickers[k]=((G.stickers[k]||0)+1)%(STICKERS[k].max+1);b.textContent=STICKERS[k].n+' '+G.stickers[k];b.classList.toggle('on',G.stickers[k]>0)});
+
+function size(){const W=innerWidth,d=devicePixelRatio||1,S=Math.min(W-16,Math.max(300,innerHeight-250),560);Object.assign(V,{W,H:S+96,S,bx:(W-S)/2,by:56,dpr:d});c.width=W*d;c.height=V.H*d;c.style.width=W+'px';c.style.height=V.H+'px'}
+addEventListener('resize',size);size();reset();
+
+const line=(pts,w,col,dash=[])=>{x.setLineDash(dash);x.strokeStyle=col;x.lineWidth=w;x.lineCap=x.lineJoin='round';x.beginPath();pts.forEach((p,i)=>x[i?'lineTo':'moveTo'](V.bx+p[0]*V.S,V.by+p[1]*V.S));x.stroke();x.setLineDash([])};
+const dot=(p,r,col)=>{x.strokeStyle=col;x.lineWidth=2.5;x.beginPath();x.arc(V.bx+p[0]*V.S,V.by+p[1]*V.S,r,0,7);x.stroke()};
+function update(dt){
+ time+=dt;updateSpells(dt);updateFx(dt);
+ for(const e of G.page.es){e.fl=Math.max(0,e.fl-dt/220);e.trap=Math.max(0,e.trap-dt);e.wet=Math.max(0,e.wet-dt);e.burn=Math.max(0,e.burn-dt);if(e.dead)e.dt+=dt}
+ G.ink=Math.min(CFG.ink.max,G.ink+CFG.ink.regen*dt/1000);if(seenT>0)seenT-=dt;
+ if(idle!=null&&(idle-=dt)<=0)cast()}
+function draw(){
+ const{W,H,S,bx,by,dpr}=V;x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle=T.desk;x.fillRect(0,0,W,H);x.fillStyle=T.paper;x.fillRect(bx-6,by-6,S+12,S+12);x.strokeStyle=PAL.ink;x.lineWidth=2;x.strokeRect(bx-6,by-6,S+12,S+12);
+ for(let i=0;i<=N;i++){line([[i/N,0],[i/N,1]],1.5,T.line);line([[0,i/N],[1,i/N]],1.5,T.line)}
+ drawFxUnder(x,V);
+ for(const e of G.page.es){if(e.dead&&e.dt>600)continue;x.save();x.translate(bx+e.x*S,by+e.y*S);drawMonster(x,e,S/N,time,{theme:T,look:[G.look[0]-e.x,G.look[1]-e.y].map((v,_,a)=>v/(Math.hypot(...a)||1))});x.restore()}
+ for(const s of strokes)line(s,Math.max(3,S*.014),T.pen);
+ drawFx(x,V);
+ const a=seen&&seenT>0?seen:cur||strokes.length?analyze(strokes):null;
+ if(a&&show){
+  for(const l of a.loops){line([...l.poly,l.poly[0]],2,PAL.greenD,[6,5]);dot(l.c,4,PAL.greenD)}
+  for(const p of a.corners)dot(p,9,PAL.red);
+  for(const p of a.cross){line([[p[0]-.025,p[1]-.025],[p[0]+.025,p[1]+.025]],3,PAL.redD);line([[p[0]+.025,p[1]-.025],[p[0]-.025,p[1]+.025]],3,PAL.redD)}
+  for(const b of a.beams)line([b.a,b.b],2,PAL.skyD,[2,7])}
+ if(label)penText(x,label,W/2,24,24,{fill:PAL.ink,border:PAL.white});
+ penText(x,'ink '+G.ink.toFixed(1)+'   shields '+(G.sh||0)+'   hearts '+G.hp,W/2,by+S+24,13,{fill:PAL.ink})}
+let last=performance.now();
+function frame(now){const dt=Math.max(0,Math.min(50,now-last));last=now;if(!held)update(dt);draw();requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+window.dev={G,reset,cast,spell,analyze,get log(){return log},hold:(v=true)=>{held=v},step:ms=>{for(let t=0;t<ms;t+=16)update(Math.min(16,ms-t));draw()},
+ // feed points through the real pointer handlers, for curves a mouse tool cannot drag
+ trace(st){for(const s of st){const r=c.getBoundingClientRect(),ev=(type,p)=>c.dispatchEvent(new PointerEvent(type,{pointerId:1,bubbles:true,clientX:r.left+V.bx+p[0]*V.S,clientY:r.top+V.by+p[1]*V.S}));
+   c.setPointerCapture=()=>{};ev('pointerdown',s[0]);for(const p of s.slice(1))ev('pointermove',p);ev('pointerup',s[s.length-1])}return preview(strokes)},
+ setAuto:v=>{auto=v;if(!v)idle=null}};
+</script>

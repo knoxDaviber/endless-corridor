@@ -1,3 +1,75 @@
-// STUB (owner: crew-a). Status art shared by every monster. ctx is in cell units, origin at the monster's centre.
-export function statusOver(ctx,e,now,o={}){}
-export function death(ctx,e,now,draw,o={}){const k=Math.max(0,1-(e.dt||0)/600);ctx.save();ctx.scale(k,k);draw();ctx.restore()}
+// Status art shared by every monster, drawn live every frame, so keep it cheap.
+// ctx is in cell units, origin at the monster's centre.
+import {PAL} from './palette.js';
+import {trace,oval} from './puppet.js';
+import {settings} from '../state.js';
+const TAU=6.2832;
+// a paper sticker: shadow, white border, flat fill, ink
+function sticker(ctx,P,fill,shadow,w=.03){ctx.lineJoin=ctx.lineCap='round';ctx.lineWidth=w+.065;
+ ctx.save();ctx.translate(.016,.026);ctx.fillStyle=ctx.strokeStyle=shadow;ctx.fill(P);ctx.stroke(P);ctx.restore();
+ ctx.strokeStyle='#fff';ctx.stroke(P);ctx.fillStyle=fill;ctx.fill(P);ctx.strokeStyle=PAL.ink;ctx.lineWidth=w;ctx.stroke(P)}
+const sharp=pts=>trace(pts.map(p=>[p[0],p[1],1]));
+const BURST=sharp(Array.from({length:18},(_,i)=>{const r=i%2?.155:.215,a=i*TAU/18;return[r*Math.cos(a),r*Math.sin(a)]}));
+const BANG=trace([[-.042,-.11],[0,-.13],[.042,-.11],[.018,.035,1],[-.018,.035,1]]),BANGDOT=trace(oval(.031,.031,8,0,.095));
+const FLAME=trace([[.01,-.18,1],[.05,-.08],[.095,-.015],[.08,.065],[0,.1],[-.08,.065],[-.095,-.01],[-.06,-.07],[-.058,-.125,1],[-.02,-.06]]);
+const DRIP=trace([[0,-.08,1],[.044,0],[.03,.042],[0,.055],[-.03,.042],[-.044,0]]);
+const PLASTER=trace([[-.12,-.03],[-.095,-.058],[.095,-.058],[.12,-.03],[.12,.03],[.095,.058],[-.095,.058],[-.12,.03]]),PAD=sharp([[-.04,-.052],[.04,-.052],[.04,.052],[-.04,.052]]);
+// the scribble: a loose pen lasso wound round the tummy, clear of the face; unit space, three boils
+const LOOPS=[0,1,2].map(v=>{const p=new Path2D();for(let i=0;i<=80;i++){const a=i/80*TAU*2.25+v,j=1+.07*Math.sin(i*.55+v*2.1),x=Math.cos(a)*.47*j,y=(i/80-.5)*.17+Math.sin(a)*.105*j+Math.cos(a)*.04;i?p.lineTo(x,y):p.moveTo(x,y)}return p});
+const fitted=new Map();
+function loop(v,w,h){const k=v+'/'+w+'/'+h;let p=fitted.get(k);if(!p){p=new Path2D();p.addPath(LOOPS[v],new DOMMatrix([w,0,0,h,0,0]));fitted.set(k,p)}return p}
+const back=k=>{const c=k-1;return 1+2.7*c*c*c+1.7*c*c}; // overshoot
+
+// each sticker is painted once per size and reused, so a busy page costs a few drawImage calls
+const bits=new Map();
+function bit(key,res,w,h,paint){const k=key+'@'+res;let b=bits.get(k);if(b)return b;
+ const c=document.createElement('canvas');c.width=Math.ceil(w*res);c.height=Math.ceil(h*res);const x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.scale(res,res);x.lineJoin=x.lineCap='round';paint(x);
+ b={c,w:c.width/res,h:c.height/res};bits.set(k,b);if(bits.size>240)bits.delete(bits.keys().next().value);return b}
+const put=(ctx,b)=>ctx.drawImage(b.c,-b.w/2,-b.h/2,b.w,b.h);
+
+function paintPips(ctx,max,hp,per,rows,r,shadow){const d=r*2.5,full=new Path2D(),empty=new Path2D(),all=new Path2D(),shine=new Path2D();
+ for(let i=0;i<max;i++){const row=i/per|0,n=Math.min(per,max-row*per),x=(i%per-(n-1)/2)*d,y=(row-(rows-1)/2)*d,p=i<hp?full:empty;
+  for(const q of[all,p]){q.moveTo(x+r,y);q.arc(x,y,r,0,TAU)}if(i<hp){shine.moveTo(x-r*.3+r*.24,y-r*.32);shine.arc(x-r*.3,y-r*.32,r*.24,0,TAU)}}
+ ctx.save();ctx.translate(.012,.018);ctx.strokeStyle=shadow;ctx.lineWidth=.045;ctx.stroke(all);ctx.restore();
+ ctx.strokeStyle='#fff';ctx.lineWidth=.05;ctx.stroke(all);ctx.fillStyle='#fff';ctx.fill(empty);ctx.fillStyle=PAL.red;ctx.fill(full);ctx.fillStyle='#fff';ctx.fill(shine);
+ ctx.strokeStyle=PAL.ink;ctx.lineWidth=.017;ctx.stroke(all)}
+function paintPlaster(x,shadow){sticker(x,PLASTER,PAL.cream,shadow,.024);x.fillStyle=PAL.pink;x.fill(PAD);
+ x.fillStyle=PAL.ink;for(const[a,b]of[[-.085,-.02],[-.072,.025],[.085,.02],[.072,-.025]]){x.beginPath();x.arc(a,b,.01,0,TAU);x.fill()}}
+function paintDrip(x,shadow){sticker(x,DRIP,PAL.sky,shadow,.022);x.fillStyle='#fff';x.beginPath();x.arc(-.015,.012,.011,0,TAU);x.fill()}
+function paintFlame(x,shadow){sticker(x,FLAME,PAL.orange,shadow,.024);x.translate(0,.035);x.scale(.5,.55);x.fillStyle=PAL.yellow;x.fill(FLAME)}
+function paintBang(x,shadow){sticker(x,BURST,PAL.red,shadow,.028);x.fillStyle='#fff';x.fill(BANG);x.fill(BANGDOT)}
+
+export function statusOver(ctx,e,now,o={}){
+ const w=e.w||1,h=e.h||1,big=w>1||h>1?1.4:1,T=o.theme,shadow=T?.shadow||PAL.shadow,calm=settings.calm,t=calm?0:now,id=e.id||0,
+  m=ctx.getTransform(),res=Math.round(Math.hypot(m.a,m.b));
+ if(e.max>1&&e.hp<=e.max*.35){ctx.save();ctx.translate(-.25*w,-.17*h);ctx.rotate(-.55);ctx.scale(big,big);put(ctx,bit('plaster'+shadow,Math.round(res*big),.36,.24,x=>paintPlaster(x,shadow)));ctx.restore()}
+ if(e.trap>0){const v=calm?0:Math.floor(now/125)%3,pen=T?.pen||'#2b4fc4',under=T?.k=='night'?T.ink:'#fff';ctx.save();ctx.translate(0,.22*h);
+  put(ctx,bit('loop'+v+w+h+pen,res,1.2*w,.62*h,x=>{const P=loop(v,w,h);x.strokeStyle=under;x.lineWidth=.072;x.stroke(P);x.strokeStyle=pen;x.lineWidth=.033;x.stroke(P)}));ctx.restore()}
+ if(e.wet>0){const d=bit('drip'+shadow,Math.round(res*big*1.3),.2,.24,x=>paintDrip(x,shadow));
+  for(let i=0;i<3;i++){const k=calm?.3+i*.2:(now/800+i*.37+id*.13)%1,s=1.3*big*Math.min(1,k*5,(1-k)*3.5);if(s<.07)continue;
+   ctx.save();ctx.translate((i-1)*.3*w+(i==1?.07:0),((i==1?-.3:-.1)+k*k*.42)*h);ctx.scale(s,s*(1+k*.35));put(ctx,d);ctx.restore()}}
+ if(e.burn>0){const F=bit('flame'+shadow,Math.round(res*big*1.1),.32,.4,x=>paintFlame(x,shadow));
+  for(let i=0;i<3;i++){const f=Math.sin(t/85+i*2.4),g=Math.sin(t/57+i*1.3),s=big*(i==1?.85:1.1);
+   ctx.save();ctx.translate((i-1)*.37*w,(i==1?.37:.27)*h);ctx.rotate((i-1)*.2+g*.1);ctx.scale(s*(1-f*.1),s*(1+f*.18));ctx.translate(0,-.06);put(ctx,F);ctx.restore()}}
+ if(e.max>1){const max=Math.round(e.max),hp=Math.max(0,Math.min(max,Math.ceil(e.hp))),rows=Math.ceil(max/(10*w)),per=Math.ceil(max/rows),r=max>6&&w<2?.031:.037,d=r*2.5;
+  ctx.save();ctx.translate(0,h*.5+.015-(rows-1)*d/2);put(ctx,bit('pips'+max+'/'+hp+'/'+w+shadow,res,per*d+.08,rows*d+.08,x=>paintPips(x,max,hp,per,rows,r,shadow)));ctx.restore()}
+ if(e.wind>0){const s=back(calm?1:Math.min(1,e.wind*4))*big;
+  ctx.save();ctx.translate(.35*w,-.4*h);ctx.scale(s,s);ctx.rotate(.14+(calm?0:Math.sin(now/70)*.07*e.wind));put(ctx,bit('bang'+shadow,Math.round(res*big),.54,.54,x=>paintBang(x,shadow)));ctx.restore()}}
+
+// Death: the picture tears into four jagged scraps that hop, spin, fall and shrink away.
+const cuts=new Map();
+function scraps(w,h){const k=w+'/'+h;let c=cuts.get(k);if(c)return c;
+ const W=w/2+.45,H=h/2+.45,
+ V=[[.02,-H],[-.09*w,-H*.42],[.06*w,-.23*h],[-.01,0],[-.1*w,.12*h],[.07*w,.27*h],[-.02,H]],
+ L=[[-W,.04],[-.33*w,-.07*h],[-.17*w,.07*h],[-.01,0],[.15*w,-.09*h],[.3*w,.06*h],[W,-.03]];
+ c=[[[[-W,-H],...V.slice(0,4),...L.slice(0,3).reverse()],-1,-1],[[[W,-H],...L.slice(3).reverse(),...V.slice(0,3).reverse()],1,-1],
+  [[[-W,H],...L.slice(0,4),...V.slice(4)],-1,1],[[[W,H],...V.slice(3).reverse(),...L.slice(4)],1,1]].map(([p,sx,sy])=>({P:sharp(p),sx,sy}));
+ const skin=new Path2D();skin.ellipse(0,0,.43*w,.45*h,0,0,TAU);const tear=new Path2D();for(const line of[V,L])line.forEach((p,i)=>i?tear.lineTo(...p):tear.moveTo(...p));
+ c={parts:c,skin,tear};cuts.set(k,c);return c}
+export function death(ctx,e,now,draw,o={}){
+ const t=Math.min(1,(e.dt||0)/600);if(t>=1)return;
+ const w=e.w||1,h=e.h||1,{parts,skin,tear}=scraps(w,h),calm=settings.calm?.3:1,size=1-t*t*t;
+ parts.forEach((q,i)=>{const cx=q.sx*.21*w,cy=q.sy*.21*h,up=(q.sy<0?1.25:.7)+(i%3)*.15;
+  const x=q.sx*(.55+(i&1)*.2)*t*w*calm,y=(-up*t+(q.sy<0?2.3:1.7)*t*t)*h*.8*calm+q.sy*.06*t,r=q.sx*(i>1?-1:1)*(2.2+i*.5)*t*calm;
+  ctx.save();ctx.translate(cx+x,cy+y);ctx.rotate(r);ctx.scale(size,size);ctx.translate(-cx,-cy);ctx.clip(q.P);draw();
+  ctx.clip(skin);ctx.lineJoin=ctx.lineCap='round';ctx.strokeStyle='#fff';ctx.lineWidth=.07;ctx.stroke(tear);ctx.restore()})}

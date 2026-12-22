@@ -1,31 +1,31 @@
 // All tuning lives here. Lengths are in board units (0..1), times in ms unless noted.
 export const CFG={
  hp:5,R:.045,idle:650,turn:1100,
- ink:{max:4,regen:.55,kill:.2,min:.08},          // regen per second; min = least ink a stroke costs
+ ink:{max:4,regen:.45,kill:.2,min:.3},           // regen per second; min = least ink a stroke costs
  wind:1400,crit:2,stagger:2500,                  // hit during wind-up = crit + attack pushed back
- dmg:{line:1,lineIn:.5,spark:.6,burst:1.6,beam:1.2},
+ dmg:{line:.2,lineIn:1.1,spark:.6,burst:1.6,beam:1.2},
  cap:{corners:6,cross:4,loops:3,beams:3},        // features counted per cast
  burstR:.17,sparkHop:.34,trap:2600,trapBoss:900,wet:3000,burn:.5,maxShield:1,
  stampCd:8000,stampCost:.6,stickerEvery:2};
 export const gridOf=w=>w<5?3:w<10?4:w<20?5:6;
 // cost = wave budget, T = seconds between attacks, from = first wave it appears
 export const KINDS={
- fish:{n:'Evil-Eye Fish',hp:1,T:7,cost:.8,from:1,d:'They swim in pairs so they look like evil eyes. Pop both at once, or the one left behind gets furious.'},
- ghost:{n:'Bubble Ghost',hp:2,T:8,cost:2,from:3,d:'Its bubble soaks up one hit, then grows back. Hit it twice in one drawing.'},
- jelly:{n:'Jellyfringe',hp:2,T:8,cost:2,from:4,d:'Never sits still. Sparks love it: they jump on to someone else.'},
- crab:{n:'Big Claw',hp:3,T:9,cost:3,from:6,d:'Blocks straight lines with that claw. Circle it and the claw drops.'},
- basher:{n:'Toothy Basher',hp:5,T:11,cost:4,from:8,atk:2,d:'Slow, but it hits twice as hard. Smack it while it winds up!'},
- puffer:{n:'Puffball',hp:2,T:9,cost:2,from:7,atk:2,d:'Small, smug and getting bigger. Pop it before it bursts, or the spikes cost you two hearts.'},
- nurse:{n:'Nurse Star',hp:2,T:10,cost:2,from:9,d:'Patches up everyone around her. Pop her first.'},
- blot:{n:'Blotto',hp:3,T:9,cost:2.5,from:11,d:'Spits blots over the page and drinks your ink. Remember what was under there.'},
- urchin:{n:'Pincushion',hp:2,T:10,cost:2,from:12,d:'Touch it with a line and your ink spills. Circle it, spark it or blow it up.'},
- shark:{n:'Eraser Shark',hp:4,w:2,T:10,cost:3.5,from:13,d:'A pink eraser with teeth. Swims along its row and rubs out whatever you are drawing there.'},
- mug:{n:'Mugsy',hp:3,T:9,cost:3,from:14,d:'A hermit crab in a chipped mug. Hit him when he peeks, or crack the mug with an explosion.'},
- eel:{n:'Zigzeel',hp:6,w:3,T:11,cost:4,from:16,d:'Three squares long. Draw along him: the longer the line, the more it hurts.'},
- boss_eyes:{n:'The Evil Eyes',hp:14,T:9,boss:1,d:'Two giant fish pretending to be one giant face. Only the open eye can be hurt.'},
- boss_claw:{n:'King Claw',hp:18,T:9,boss:1,atk:2,d:'All claw. Circle him to make him drop his guard.'},
- boss_chomp:{n:'Captain Chomp',hp:22,T:10,boss:1,atk:2,d:'Pop his two fists first, then go for the teeth.'},
- boss_spill:{n:'The Big Spill',hp:26,T:10,boss:1,atk:2,d:'An octopus the size of an accident. Cut off her four arms before she covers the page.'}};
+ fish:{n:'Evil-Eye Fish',hp:2,T:9.5,cost:.8,from:1,d:'They swim in pairs so they look like evil eyes. Pop both at once, or the one left behind gets furious.'},
+ ghost:{n:'Bubble Ghost',hp:3,T:11,cost:2,from:3,d:'Its bubble soaks up one hit, then grows back. Hit it twice in one drawing.'},
+ jelly:{n:'Jellyfringe',hp:3,T:11,cost:2,from:4,d:'Never sits still. Sparks love it: they jump on to someone else.'},
+ crab:{n:'Big Claw',hp:5,T:12,cost:3,from:6,d:'Blocks straight lines with that claw. Circle it and the claw drops.'},
+ basher:{n:'Toothy Basher',hp:9,T:15,cost:4,from:8,atk:2,d:'Slow, but it hits twice as hard. Smack it while it winds up!'},
+ puffer:{n:'Puffball',hp:3,T:12,cost:2,from:7,atk:2,d:'Small, smug and getting bigger. Pop it before it bursts, or the spikes cost you two hearts.'},
+ nurse:{n:'Nurse Star',hp:3,T:13.5,cost:2,from:9,d:'Patches up everyone around her. Pop her first.'},
+ blot:{n:'Blotto',hp:5,T:12,cost:2.5,from:11,d:'Spits blots over the page and drinks your ink. Remember what was under there.'},
+ urchin:{n:'Pincushion',hp:3,T:13.5,cost:2,from:12,d:'Touch it with a line and your ink spills. Circle it, spark it or blow it up.'},
+ shark:{n:'Eraser Shark',hp:7,w:2,T:13.5,cost:3.5,from:13,d:'A pink eraser with teeth. Swims along its row and rubs out whatever you are drawing there.'},
+ mug:{n:'Mugsy',hp:5,T:12,cost:3,from:14,d:'A hermit crab in a chipped mug. Hit him when he peeks, or crack the mug with an explosion.'},
+ eel:{n:'Zigzeel',hp:10,w:3,T:15,cost:4,from:16,d:'Three squares long. Draw along him: the longer the line, the more it hurts.'},
+ boss_eyes:{n:'The Evil Eyes',hp:24,T:12,boss:1,d:'Two giant fish pretending to be one giant face. Only the open eye can be hurt.'},
+ boss_claw:{n:'King Claw',hp:31,T:12,boss:1,atk:2,d:'All claw. Circle him to make him drop his guard.'},
+ boss_chomp:{n:'Captain Chomp',hp:37,T:13.5,boss:1,atk:2,d:'Pop his two fists first, then go for the teeth.'},
+ boss_spill:{n:'The Big Spill',hp:44,T:13.5,boss:1,atk:2,d:'An octopus the size of an accident. Cut off her four arms before she covers the page.'}};
 export const BOSSES=['boss_eyes','boss_claw','boss_chomp','boss_spill'];
 // Grammar: what each part of a drawing does. i = icon strokes in 0..1.
 const ring=(r,n=24)=>Array.from({length:n+1},(_,i)=>[.5+r*Math.cos(i/n*6.2832),.5+r*Math.sin(i/n*6.2832)]);

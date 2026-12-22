@@ -1,17 +1,36 @@
-export const gridFor=w=>Math.min(10,3+Math.floor((w-1)/5));
+// Seeded page builder: same seed, same run. Spends a budget on KINDS; see docs/DESIGN.md.
+import {KINDS,BOSSES,gridOf} from './config.js';
+import {themeOf} from './art/palette.js';
 export function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-const SH=['circle','triangle','diamond','hex','square'],LG=['pill','hex','shield'],BS=['star','cross'];
-export function genWave(w){
- const n=gridFor(w),r=rng(w*7919+13),boss=w%5==0,es=[],occ=Array(n*n).fill(0),base=Math.max(5,8-Math.floor(w/8)),pick=a=>a[Math.floor(r()*a.length)];
- const fits=(c,y,cw,ch)=>{if(c+cw>n||y+ch>n)return 0;for(let i=0;i<cw;i++)for(let j=0;j<ch;j++)if(occ[(y+j)*n+c+i])return 0;return 1};
- const put=(c,y,cw,ch,type,shape,hp,d)=>{for(let i=0;i<cw;i++)for(let j=0;j<ch;j++)occ[(y+j)*n+c+i]=1;es.push({c,r:y,w:cw,h:ch,type,shape,hp,max:hp,d:Math.ceil(d*.7),d0:d,atk:0,fl:0,id:es.length})};
- if(boss){const k=(w/5)%3,bh=8+2*w; // boss cycle: block -> snake -> summoner
-  if(k==2){const L=Math.min(4,n),cells=[];for(let i=L-1;i>=0;i--)cells.push([i,0,1,1]);const h=Math.round(bh*.8);es.push({c:L-1,r:0,w:1,h:1,cells,type:'snake',shape:'snake',hp:h,max:h,d:9,d0:14,atk:0,fl:0,id:0})}
-  else if(k==0)put(Math.floor((n-2)/2),0,2,2,'summoner','octagon',Math.round(bh*.9),14);
-  else{const s=Math.min(n-1,3);put(Math.floor(r()*(n-s+1)),Math.floor(r()*(n-s+1)),s,s,'boss',BS[Math.floor(w/15)%2],bh,12)}}
- else{const cnt=w==1?1:Math.min(Math.floor(n*n*.5),2+Math.floor(w/3)),calm=w<=2?4:0; // wave 1-2 are gentle
-  for(let i=0;i<cnt;i++){const big=w>1&&r()<.3,[cw,ch]=big?(r()<.5?[2,1]:[1,2]):[1,1];
-   for(let k=0;k<20;k++){const c=Math.floor(r()*n),y=Math.floor(r()*n);
-    if(fits(c,y,cw,ch)){put(c,y,cw,ch,big?'large':'basic',pick(big?LG:SH),(big?3:1)+Math.floor(w/(big?5:8)),Math.max(3,base+(big?1:0)+[-2,0,0,3][Math.floor(r()*4)])+calm);break}}}}
- return{n,w,es,boss};
+export const hash=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
+const WIDE={shark:2,eel:3},GUARDS=['crab','boss_claw'];
+export function genWave(w,seed=0){
+ const n=gridOf(w),R=rng(hash(seed+':'+w)),boss=w%5==0,es=[],occ=new Set(),cap=Math.floor(n*n*.45);
+ const pick=a=>a[Math.floor(R()*a.length)];
+ const speed=Math.max(.7,1-.008*(w-1)),tough=1+.015*Math.max(0,w-6),spread=Math.min(.7,w/30); // hp grows gently, speed first
+ const spots=(cw,ch)=>{const o=[];for(let r=0;r+ch<=n;r++)for(let c=0;c+cw<=n;c++){let ok=1;for(let i=0;i<cw;i++)for(let j=0;j<ch;j++)if(occ.has((r+j)*n+c+i))ok=0;if(ok)o.push([c,r])}return o};
+ // later pages spread monsters out, so one stroke catches fewer of them
+ const place=list=>{if(es.length&&R()<spread){const far=([c,r])=>Math.min(...es.map(e=>Math.hypot(e.c-c,e.r-r))),m=Math.max(...list.map(far));return pick(list.filter(p=>far(p)==m))}return pick(list)};
+ const add=(kind,c,r,cw=1,ch=1)=>{const K=KINDS[kind],hp=Math.round(K.boss?K.hp*(1+.05*(w-5)):K.hp*tough),T=Math.round(K.T*1000*speed),
+   e={id:es.length,kind,c,r,w:cw,h:ch,x:(c+cw/2)/n,y:(r+ch/2)/n,hp,max:hp,T,t:Math.round(T*(w<3?.9+.4*R():.55+.45*R())),wind:0,trap:0,wet:0,burn:0,
+    bubble:kind=='ghost',guard:GUARDS.includes(kind),open:kind=='boss_eyes'&&R()<.5?1:0,puff:0,hide:kind=='mug',heal:0,angry:false,face:R()<.5?-1:1,fl:0,atk:0,dead:false,dt:0};
+  if(kind=='boss_chomp')e.fists=[0,0].map(()=>Math.round(hp*.25));
+  if(kind=='boss_spill')e.arms=[0,0,0,0].map(()=>Math.round(hp*.15));
+  for(let i=0;i<cw;i++)for(let j=0;j<ch;j++)occ.add((r+j)*n+c+i);es.push(e);return e};
+ // returns the cells used, 0 if it does not fit. Fish always come as a left-right pair.
+ const spawn=(kind,room)=>{const cw=kind=='fish'?2:WIDE[kind]||1;if(cw>room)return 0;const list=spots(cw,1);if(!list.length)return 0;const[c,r]=place(list);
+  if(kind=='fish'){const a=add(kind,c,r),b=add(kind,c+1,r);a.pair=b.id;b.pair=a.id;a.face=1;b.face=-1;b.t=a.t}else add(kind,c,r,cw);return cw};
+ if(boss){add(BOSSES[(w/5-1)%BOSSES.length],Math.floor((n-2)/2),Math.floor(R()*(n-1)),2,2);
+  if(w>=10&&R()<.6)spawn('fish',cap-4);
+ }else{let money=1.1+1.05*w,used=0;const count={},max=1+Math.floor(w/11);
+  const cost=k=>KINDS[k].cost*(k=='fish'?2:1),buy=k=>{const u=spawn(k,cap-used);if(u){used+=u;money-=cost(k);count[k]=(count[k]||0)+1}return u};
+  const open=Object.keys(KINDS).filter(k=>!KINDS[k].boss&&KINDS[k].from<=w);
+  for(const k of open)if(KINDS[k].from==w&&w>1){buy(k);if(money>=cost(k)+1.6)buy(k)} // the new one gets its own page
+  for(;;){const can=open.filter(k=>cost(k)<=money+.3&&(cap-used)>=(k=='fish'?2:WIDE[k]||1)&&(count[k]||0)<(k=='fish'?2+max:max)); // .3 = a little overdraft
+   if(!can.length)break;
+   // later pages lean on the expensive kinds
+   const wt=can.map(k=>(KINDS[k].cost)**Math.min(2,w/14));let x=R()*wt.reduce((a,b)=>a+b,0),i=0;while((x-=wt[i])>0)i++;
+   if(!buy(can[i]))break}
+  if(!es.length)spawn('fish',cap)}
+ return{n,w,boss,theme:themeOf(w),es};
 }

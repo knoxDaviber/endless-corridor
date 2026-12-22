@@ -51,10 +51,23 @@ Exports below are fixed: same names, same arguments. Add more if you need them.
 | `js/combat.js` | `newGame({seed,daily})`, `update(dt)`, `cast()`, `stamp(i)`, `keepStamp(i)`, `pickSticker(id)`, `alive()`, `damage(e,amount,src,at)` (src: line, spark, burst, beam, burn, sun, clip), `trap(e,ms)`, `shield()`. Must not import ui, render or audio |
 | `js/waves.js` | `genWave(w,seed)` |
 | `js/art/fx.js` | `fx(kind,o)`, `burst(x,y,n,col)`, `float(x,y,str,col,size)`, `updateFx(dt)`, `clearFx()`, `drawFxUnder(ctx,V)`, `drawFx(ctx,V)`. Kinds: `slash{pts}`, `spark{a,b}`, `boom{x,y,r}`, `beam{a,b}`, `trap{poly}`, `shield{}`, `star{x,y}`, `sun{x,y}`, `spiral{x,y,r}`, `scrap{x,y,col}`, `ink{x,y}` |
-| `js/art/letters.js` | `penText(ctx,str,x,y,size,{fill,ink,border,align,now})` (y = middle), `penWidth(str,size)`, `penSVG(str,size,{fill,ink,border})` returns an inline SVG string, `drawLogo(ctx,w,now)` centred on 0,0 |
+| `assets/pen.ttf` | Our own hand-drawn font, family `Doodle Pen`, built by `node dev/makefont.mjs`. Used for **all** text, in CSS and on canvas |
+| `js/art/letters.js` | `penText(ctx,str,x,y,size,{fill,ink,border,align,now})` (y = middle), `penWidth(str,size)`, `drawLogo(ctx,w,now)` centred on 0,0, `fontReady` (promise) |
 | `js/art/icons.js` | `icon(name,size)` returns an inline SVG string, `drawIcon(ctx,name,x,y,size)`. Names: heart, heartEmpty, shield, ink, pause, play, eraser, cast, book, gear, trophy, daily, share, sound, music, back, lock, stamp, every key of `STICKERS`, and `g_`+key for `GRAMMAR` and `m_`+key for `MASTERS` |
 | `js/art/nib.js` | `drawNib(ctx,mood,s,now)`: Nib the pencil mascot, moods idle, happy, ouch, cheer, think, sleep |
+| `js/render.js` | `cv` (the canvas), `resize()`, `draw(now,dt)`, `snapshot(w)` returns a canvas picture of the last page for sharing. Draws `G.guide` when set: `{strokes}` shown as a dashed pencil line with a moving pen, for tutorials |
+| `js/main.js` | The loop, and the glue from bus events to fx, damage numbers and `sfx` |
+| `js/ui.js` | `initUI()`, `ui(dt)` once a frame (HUD), listens to `toast`, `wave`, `pick`, `over`, `found`, `hurt` on the bus |
+| `js/input.js` | `initInput(cv)`: drawing with ink cost, idle timer, keys |
 | `js/audio.js` | `sfx.anyName()` is always safe to call; unknown names play a placeholder blip |
+
+## Notes from round 1 (read before using these modules)
+- Per frame: `update(dt)` (also runs the spells), `updateFx(dt)`, then draw page, `drawFxUnder(ctx,V)`, monsters, blots, the ink being drawn, `drawFx(ctx,V)`. `clearFx()` on a new page or run.
+- `fx.js` spawns its own words (SHIELD!, BOOM, masterpiece names). It does not show damage numbers: listen to `hit` and call `float(x,y,str,col,size)`. A `hit` with amount 0 means blocked. `cast` carries the analysis plus `strokes`, `hits`, `combo`.
+- `preview(strokes)` returns '' when there is nothing to say and "Secret doodle!" for an undiscovered masterpiece.
+- Input: starting a stroke clears `G.idle`; each stroke costs at least `CFG.ink.min`; when the pen lifts set `G.idle=CFG.idle`. Points are only added while there is ink. `G.strokes` may be changed by the Eraser Shark while you draw, and `G.cur` is the array being drawn (same object inside `G.strokes`).
+- `newGame()` leaves `state` at 'play'; a menu sets 'menu' afterwards. `G.shCd` > 0 means the shield is still drying.
+- `drawMonster` with `o.flat` gives a still picture for books and cards. Bosses are 2x2 cells, shark 2x1, eel 3x1.
 
 ## Builders
 Everyone works in the same folder, so:
@@ -71,6 +84,6 @@ Everyone works in the same folder, so:
 | crew-b | `js/art/crew-b.js` |
 | spells | `js/grammar.js`, `js/spells.js`, `js/art/fx.js`, `js/util.js`, `dev/spells.html`, `dev/grammar.test.mjs` |
 | rules | `js/combat.js`, `js/waves.js`, numbers in `js/config.js`, `dev/sim.mjs` |
-| lettering (second round) | `js/art/letters.js`, `js/art/icons.js`, `js/art/nib.js`, `dev/lettering.html` |
+| lettering (second round) | `js/art/letters.js`, `js/art/icons.js`, `js/art/nib.js`, `assets/pen.ttf`, `dev/makefont.mjs`, `dev/lettering.html` |
 | world (second round) | `js/render.js`, `js/art/paper.js`, `js/main.js`, `dev/world.html` |
 | ui (second round) | `index.html`, `css/style.css`, `js/ui.js`, `js/input.js`, `dev/ui.html` |
