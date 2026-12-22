@@ -1,21 +1,59 @@
-export const CFG={ink:2,R:.055,learn:3,sim:.17,hp:5,autoDelay:500,idle:500,skillCd:8000,regen:.15,echoDelay:500,minLen:.2,critAt:.95,perfAt:.8,goodAt:.45,critMult:2,pityAfter:2,pityRange:.15};
-export const BUFFS={mirror:['Mirror','Reflect your drawing across the centerline. Free.'],kaleido:['Kaleidoscope','Four symmetric copies of your drawing. Ink for the original only.'],slot:['Extra Skill Slot','Hold 4 learned skills instead of 3.'],echo:['Echo','After each cast, repeat it once at half effect on survivors. Free.'],heal:['Full Heal','Restore all hearts. Repeatable.'],ink:['Extra Ink','+10% ink budget. Repeatable.'],regen:['Ink Regen','+10% ink regeneration while drawing. Repeatable.']};
-export const REP={heal:1,ink:1,regen:1};
-export const ADJ=['Ember','Gale','Thorn','Wisp','Rune','Frost','Spark','Dusk'];
-// Spell power: level 1-5 from cast counts; each level adds +15% power and bigger visuals.
-export const LEVELS=[0,5,15,30,50];
-export const levelOf=n=>LEVELS.filter(t=>n>=t).length;
-export const power=l=>1+.15*(l-1);
-const ci=Array.from({length:40},(_,i)=>[.5+.5*Math.cos(i/39*6.283),.5+.5*Math.sin(i/39*6.283)]);
-const half=ci.map(p=>[.5+(p[0]-.5)*.5,.5+(p[1]-.5)*.5]);
-// i = icon strokes for the spellbook. need = max ink required.
-export const SPELLS=[
- {k:'bolt',n:'Lightning',d:'ONE zigzag stroke (Z). Strikes what it crosses. From Lv3 it also chains to other foes.',c:'#fff6a8',i:[[[0,0],[1,0],[0,1],[1,1]]]},
- {k:'nova',n:'Shield',d:'Circle + a line grants a blue shield (max 2, Lv4+ max 3).',c:'#5bb8ff',i:[ci,[[0,.5],[1,.5]]]},
- {k:'beam',n:'Twin Beam',d:'Two parallel lines pierce the whole board.',c:'#ffe27a',i:[[[0,.3],[1,.3]],[[0,.7],[1,.7]]]},
- {k:'meteor',n:'Meteor',d:'Cross two lines. Explodes, then leaves burning ground that keeps damaging foes.',c:'#ff9a3c',i:[[[0,0],[1,1]],[[1,0],[0,1]]]},
- {k:'storm',n:'Tempest',d:'3 long parallel lines: lightning rain on every foe.',c:'#9fd0ff',need:2.4,i:[[[0,.2],[1,.2]],[[0,.5],[1,.5]],[[0,.8],[1,.8]]]},
- {k:'sun',n:'Supernova',d:'Two nested circles: board-wide blast.',c:'#fff3b0',need:3,i:[ci,half]},
- {k:'frost',n:'Frost',d:'ONE big circle. Freezes foes inside it so they stop advancing, plus a little damage. Longer freeze each level.',c:'#9fe8ff',i:[ci]},
- {k:'quake',n:'Quake',d:'Draw a T (one line standing on another). Shakes foes along both lines: damage and pushes them back.',c:'#c9a27a',i:[[[0,.2],[1,.2]],[[.5,.2],[.5,1]]]}];
-export const SHCOL={circle:'#e9b44c',triangle:'#6fc3a0',diamond:'#e07a9b',hex:'#7aa6e0',square:'#c9a0e8',pill:'#d1603d',shield:'#e0906a',star:'#a064d0',octagon:'#c0527a',cross:'#52b0b0'};
+// All tuning lives here. Lengths are in board units (0..1), times in ms unless noted.
+export const CFG={
+ hp:5,R:.045,idle:650,turn:1100,
+ ink:{max:4,regen:.55,kill:.2,min:.08},          // regen per second; min = least ink a stroke costs
+ wind:1400,crit:2,stagger:2500,                  // hit during wind-up = crit + attack pushed back
+ dmg:{line:1,lineIn:.5,spark:.6,burst:1.6,beam:1.2},
+ cap:{corners:6,cross:4,loops:3,beams:3},        // features counted per cast
+ burstR:.17,sparkHop:.34,trap:2600,trapBoss:900,wet:3000,burn:.5,maxShield:1,
+ stampCd:8000,stampCost:.6,stickerEvery:2};
+export const gridOf=w=>w<5?3:w<10?4:w<20?5:6;
+// cost = wave budget, T = seconds between attacks, from = first wave it appears
+export const KINDS={
+ fish:{n:'Evil-Eye Fish',hp:1,T:7,cost:.8,from:1,d:'They swim in pairs so they look like evil eyes. Pop both at once, or the one left behind gets furious.'},
+ ghost:{n:'Bubble Ghost',hp:2,T:8,cost:2,from:3,d:'Its bubble soaks up one hit, then grows back. Hit it twice in one drawing.'},
+ jelly:{n:'Jellyfringe',hp:2,T:8,cost:2,from:4,d:'Never sits still. Sparks love it: they jump on to someone else.'},
+ crab:{n:'Big Claw',hp:3,T:9,cost:3,from:6,d:'Blocks straight lines with that claw. Circle it and the claw drops.'},
+ basher:{n:'Toothy Basher',hp:5,T:11,cost:4,from:8,atk:2,d:'Slow, but it hits twice as hard. Smack it while it winds up!'},
+ boss_eyes:{n:'The Evil Eyes',hp:14,T:9,boss:1,d:'Two giant fish pretending to be one giant face. Only the open eye can be hurt.'},
+ boss_claw:{n:'King Claw',hp:18,T:9,boss:1,atk:2,d:'All claw. Circle him to make him drop his guard.'},
+ boss_chomp:{n:'Captain Chomp',hp:22,T:10,boss:1,atk:2,d:'Pop his two fists first, then go for the teeth.'}};
+export const BOSSES=['boss_eyes','boss_claw','boss_chomp'];
+// Grammar: what each part of a drawing does. i = icon strokes in 0..1.
+const ring=(r,n=24)=>Array.from({length:n+1},(_,i)=>[.5+r*Math.cos(i/n*6.2832),.5+r*Math.sin(i/n*6.2832)]);
+export const GRAMMAR=[
+ {k:'line',n:'Line',d:'Slices whatever it crosses.',i:[[[.1,.7],[.9,.3]]]},
+ {k:'corner',n:'Corner',d:'A sharp turn throws a spark at the nearest monster.',i:[[[.1,.8],[.5,.2],[.9,.8]]]},
+ {k:'loop',n:'Loop',d:'Traps whoever is inside. An empty loop becomes a shield.',i:[ring(.38)]},
+ {k:'cross',n:'Crossing',d:'Lines that cross go BOOM.',i:[[[.15,.15],[.85,.85]],[[.85,.15],[.15,.85]]]},
+ {k:'beam',n:'Twins',d:'Two matching lines shoot right across the page.',i:[[[.1,.35],[.9,.35]],[[.1,.65],[.9,.65]]]}];
+// Masterpieces: secret doodles with a bonus on top of the grammar.
+const star=[0,2,4,1,3,0].map(i=>[.5+.44*Math.sin(i*1.2566),.52-.44*Math.cos(i*1.2566)]);
+export const MASTERS=[
+ {k:'zigzag',n:'Thunder Scribble',d:'A long zigzag. Every spark jumps twice.',i:[[[.05,.3],[.28,.75],[.45,.25],[.65,.75],[.82,.25],[.95,.65]]]},
+ {k:'star',n:'Starfall',d:'A five-point star without lifting. Stars rain on everyone.',i:[star]},
+ {k:'hash',n:'Doodle Jail',d:'A # traps every monster it touches.',i:[[[.35,.1],[.35,.9]],[[.65,.1],[.65,.9]],[[.1,.35],[.9,.35]],[[.1,.65],[.9,.65]]]},
+ {k:'infinity',n:'Encore',d:'A figure eight. The whole spell plays again.',i:[Array.from({length:41},(_,i)=>{const a=i/40*6.2832;return[.5+.42*Math.sin(a),.5+.42*Math.sin(a)*Math.cos(a)]})]},
+ {k:'spiral',n:'Plughole',d:'A spiral drags monsters together and keeps scratching.',i:[Array.from({length:50},(_,i)=>{const a=i/49*16,r=.06+.36*i/49;return[.5+r*Math.cos(a),.5+r*Math.sin(a)]})]},
+ {k:'sun',n:'Good Morning',d:'A circle with rays. Burns the whole page a little.',i:[ring(.2),...[0,1,2,3].map(j=>{const a=j*1.5708+.785;return[[.5+.28*Math.cos(a),.5+.28*Math.sin(a)],[.5+.46*Math.cos(a),.5+.46*Math.sin(a)]]})]}];
+// Stickers: pick 1 of 3 every CFG.stickerEvery waves. max = levels. Six slots, so builds matter.
+export const SLOTS=6;
+export const STICKERS={
+ nib:{n:'Sharp Nib',max:3,t:'line',d:'Lines cut 40% deeper.'},
+ socks:{n:'Static Socks',max:2,t:'corner',d:'Sparks jump to one more monster.'},
+ bang:{n:'Big Bang',max:3,t:'cross',d:'Explosions are 25% bigger.'},
+ wrap:{n:'Bubble Wrap',max:2,t:'loop',d:'Trapped monsters stay 1 s longer and take 50% more damage.'},
+ crayon:{n:'Fire Crayon',max:2,t:'cross',d:'Explosions leave the paper burning.'},
+ wet:{n:'Wet Ink',max:2,t:'line',d:'Lines leave monsters wet. Sparks do double to wet monsters.'},
+ mirror:{n:'Mirror Page',max:2,t:'any',d:'Your drawing is copied on the other side at 40% strength.'},
+ carbon:{n:'Carbon Copy',max:2,t:'any',d:'Every drawing repeats a moment later at 30% strength.'},
+ well:{n:'Ink Well',max:3,t:'ink',d:'+1 ink in the pen.'},
+ refill:{n:'Fast Refill',max:3,t:'ink',d:'Ink comes back 25% faster.'},
+ tape:{n:'Sticky Tape',max:2,t:'loop',d:'Hold one more shield.'},
+ snack:{n:'Snack Break',max:0,t:'heal',d:'Get 2 hearts back. Takes no slot.'},
+ drip:{n:'Ink Drip',max:2,t:'ink',d:'Popped monsters drip twice as much ink.'},
+ popcorn:{n:'Popcorn',max:2,t:'cross',d:'Popped monsters burst and hurt their neighbours.'},
+ glitter:{n:'Glitter Pen',max:2,t:'crit',d:'Crits hit 50% harder. Fabulous.'},
+ marker:{n:'Highlighter',max:2,t:'beam',d:'Twin beams are twice as wide.'},
+ clip:{n:'Paperclip',max:2,t:'any',d:'30% of any hit also hurts the closest neighbour.'},
+ nap:{n:'Nap Time',max:2,t:'time',d:'Monsters attack 15% slower.'}};
