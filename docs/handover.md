@@ -8,12 +8,12 @@
 - Art judges, round 1 (pass = 20/25): menus 18, monsters 17, lettering 17, corridors 16, idle 18, attack 14, death 15. Reports are local only: `.claude/judge/round1-*.md`.
 
 ## State of the round 1 fixes
-- Finished: crew-b (new monsters), lettering, shared attack/blink engine.
-- Interrupted, so part done and NOT checked in a browser: crew-a + `status.js`, world (`render.js`, `paper.js`), UI (`ui.js`, `style.css`). Last commit seen running: `337f583`.
+- Finished: crew-a (sketch monsters, three bosses, `status.js`), crew-b (new monsters), lettering, shared attack/blink engine. Checked on test pages, not in the real game. Small leftovers: the crab's right claw scrap is slim, and shadows turn with the torn scraps.
+- Interrupted, so part done and NOT checked in a browser: world (`render.js`, `paper.js`), UI (`ui.js`, `style.css`). Last commit seen running: `337f583`.
 
 ## Next, cheapest order
 1. `python3 dev/serve.py 8000`, open the game, fix anything the interruption broke.
-2. Go through the ui, world, cast and anim reports and finish what is missing. Biggest items: page crumple as a real ball, quieter corridor, strike poses in crew-a, Doodlebook layout.
+2. Go through the ui and world reports and finish what is missing. Biggest items: page crumple as a real ball, quieter corridor, Doodlebook layout.
 3. One combined judge pass on a few sheets (`dev/strip.html`, `dev/ui.html`, `dev/world.html`), not one judge per area.
 4. Play a full run on a phone. Nobody has yet.
 5. Update `README.md` (still describes the old game), then merge.
