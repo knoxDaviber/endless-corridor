@@ -3,13 +3,13 @@
 <script type="module">
 import {drawMonster} from '../js/art/monsters.js';import {THEMES} from '../js/art/palette.js';import {KINDS} from '../js/config.js';
 const q=new URLSearchParams(location.search),ks=(q.get('k')||'fish,crab').split(','),s=+q.get('s')||80,a=q.get('a')||'idle',T=THEMES[0],N=12,c=document.getElementById('c'),x=c.getContext('2d');
-const size=k=>{const K=KINDS[k];return[K.w||(K.boss?2:1),K.h||(K.boss?2:1)]},cw=Math.max(...ks.map(k=>size(k)[0]))*s*1.0+s*.55,rh=k=>size(k)[1]*s+s*.75;
+const size=k=>{const K=KINDS[k];return[K.w||(K.boss?2:1),K.h||(K.boss?2:1)]},cw=Math.max(...ks.map(k=>size(k)[0]))*s+s*(a=='death'?1.3:.75),rh=k=>size(k)[1]*s+s*.75;
 c.width=cw*N+10;c.height=ks.reduce((n,k)=>n+rh(k),10);x.fillStyle=T.paper;x.fillRect(0,0,c.width,c.height);x.font='11px sans-serif';
 if(a=='lineup'){const all=q.get('k')?ks:Object.keys(KINDS),C=4,W=s*2.7,H=s*2.75;c.width=W*C;c.height=H*Math.ceil(all.length/C);x.fillStyle=T.paper;x.fillRect(0,0,c.width,c.height);x.strokeStyle=T.line;for(let y=24;y<c.height;y+=24){x.beginPath();x.moveTo(0,y);x.lineTo(c.width,y);x.stroke()}
  all.forEach((k,i)=>{const[w,h]=size(k),e={id:i,kind:k,w,h,hp:3,max:3,t:4000,T:8000,face:-1,guard:true,open:0,fists:[4,4],arms:[4,4,4,4],puff:.25,bubble:false},X=W*(i%C+.5),Yy=H*Math.floor(i/C),big=s*1.25/Math.max(1,w*.62,h*.68);
   for(const[S,dy]of[[big,H*.38],[63/Math.max(1,w*.5),H*.84]]){x.save();x.translate(X,Yy+dy);drawMonster(x,e,S,1500*(i*2+(S==big?1:2)),{theme:T,look:[-.6,.5]});x.restore()}x.fillStyle='#2b4fc4';x.font='13px sans-serif';x.fillText(KINDS[k].n,X-W/2+8,Yy+16)});ks.length=0}
 let Y=0;for(const k of ks){for(let i=0;i<N;i++){const[w,h]=size(k),u=i/(N-1),e={id:0,kind:k,w,h,hp:3,max:5,t:4000,T:8000,face:-1,guard:true,open:0,fists:[4,4],arms:[4,4,4,4],puff:.5,bubble:false};
-  if(a=='attack')Object.assign(e,u<.6?{wind:u/.6,t:1400*(1-u/.6)}:{wind:0,atk:1-(u-.6)/.4,t:8000});if(a=='death')Object.assign(e,{dead:true,hp:0,dt:u*600,fl:Math.max(0,1-u*2.4)});
+  if(a=='attack')Object.assign(e,u<.6?{wind:u/.6,t:1400*(1-u/.6),puff:1}:{wind:0,atk:Math.max(.01,1-(u-.6)/.4),t:8000});if(a=='death')Object.assign(e,{dead:true,hp:0,dt:u*600,fl:Math.max(0,1-u*2.4)});
   x.save();x.translate(cw*(i+.5),Y+rh(k)/2+6);drawMonster(x,e,s,(a=='idle'?i*125:i*60)+1e5*(i+1)-1e5*(i+1)%1500+(a=='idle'?0:0),{theme:T,look:[-.6,.5]});x.restore();x.fillStyle='#2b4fc4';x.fillText(k+' '+(i+1),cw*i+4,Y+12)}Y+=rh(k)}
 document.title='ready '+c.width+'x'+c.height;
 </script>

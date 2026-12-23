@@ -83,7 +83,7 @@ export function cast(){
 const plen=s=>s.reduce((n,p,i)=>i?n+Math.hypot(p[0]-s[i-1][0],p[1]-s[i-1][1]):0,0);
 export function keepStamp(i){
  if(!G.last||!(i in G.stamps))return;
- G.stamps[i]={strokes:G.last.map(s=>s.map(p=>[p[0],p[1]])),ink:G.last.reduce((n,s)=>n+Math.max(CFG.ink.min,plen(s)),0),cd:0};
+ G.stamps[i]={strokes:G.last.map(s=>s.map(p=>[p[0],p[1]])),ink:G.last.reduce((n,s)=>n+Math.max(CFG.ink.min,plen(s)),0),cd:G.stamps[i]?.cd||0};
  emit('toast','Kept as a stamp');
 }
 export function stamp(i){
