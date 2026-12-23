@@ -1,6 +1,6 @@
 # Handover
 
-**Status (2026-12-23):** the sketchbook overhaul is live (merged to `main`, GitHub Pages). The readable-attacks and bosses round is done on branch `readable-bosses`, **not merged or pushed yet**. Spec and file contracts: `docs/DESIGN.md`.
+**Status (2026-12-23):** the sketchbook overhaul is live (merged to `main`, GitHub Pages). The readable-attacks and bosses round is merged and published too. Spec and file contracts: `docs/DESIGN.md`.
 
 ## Newest: attacks you can read, real boss fights (2026-12-23)
 Owner's review: creatures did not fight back, attacks were unreadable, bosses just sat there, Cast and stamps had no point, waiting for ink was dull, Share sent the wrong picture.
