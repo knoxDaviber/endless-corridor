@@ -18,7 +18,7 @@ let fizzles=0;on('fizzle',()=>fizzles++);
 
 function page(w,seed,kind){
  newGame({seed});G.wave=w;G.page=genWave(w,seed);emit('wave',G.page);
- if(kind){const e=G.page.es[0];Object.assign(e,{kind,w:1,pair:undefined,bubble:kind=='ghost',guard:kind=='crab',hide:false,puff:kind=='puffer'?.6:0})}
+ if(kind){const e=G.page.es[0];Object.assign(e,{kind,w:1,layer:0,dodged:0,pair:undefined,bubble:kind=='ghost',guard:kind=='crab'||kind=='ruler',hide:false,puff:kind=='puffer'?.6:0})}
 }
 function windBoss(how){
  const e=G.page.es[0],m=MOVES[e.kind].find(m=>m.stop==how&&!m.part);
@@ -35,7 +35,10 @@ const SETUP={
  shield:s=>page(4,s),
  shot:s=>{page(5,s);G.shots=[.2,.8].map(x=>({k:'bubble',e:G.page.es[0],x,y:.8,ox:.5,oy:.3,t:CFG.shot*.5,T:CFG.shot}))},
  big:s=>{page(5,s);windBoss('hit')},bigloop:s=>{page(10,s);windBoss('loop')},
- crab:s=>page(1,s,'crab'),urchin:s=>page(1,s,'urchin'),puffer:s=>page(1,s,'puffer'),mug:s=>page(1,s,'mug')};
+ crab:s=>page(1,s,'crab'),urchin:s=>page(1,s,'urchin'),puffer:s=>page(1,s,'puffer'),mug:s=>page(1,s,'mug'),
+ bigcorner:s=>{page(25,s);windBoss('corner')},bigbeam:s=>{page(30,s);windBoss('beam')},bigcross:s=>{page(35,s);windBoss('cross')},
+ ruler:s=>page(21,s,'ruler'),doll:s=>page(22,s,'doll'),moth:s=>page(24,s,'moth'),
+ gator:s=>{page(23,s,'gator');Object.assign(G.page.es[0],{t:CFG.wind*.6,wind:.4,warned:true})}};
 
 const frozen=()=>JSON.stringify([G.hp,G.sh,G.page.es.map(e=>[e.t,e.hp,e.c,e.r,e.wind,e.trap,e.wet,e.burn,e.puff,e.hide,e.dead]),G.shots.map(s=>s.t),G.stamps.map(s=>s?.cd)]);
 // a short dash in the emptiest part of the page: the wrong answer to every lesson

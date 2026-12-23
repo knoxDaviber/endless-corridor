@@ -3,10 +3,10 @@
 import {G,load,save} from './state.js';
 import {CFG} from './config.js';
 import {on,emit} from './bus.js';
-import {alive,aim,stop} from './combat.js';
+import {alive,aim,stop,answer,solves} from './combat.js';
 import {resample,dist,inside,clamp,shotAt,crosses} from './util.js';
 
-const BOSS=['shot','big','bigloop'],GAP=2600,SETTLE=500,PER_PAGE=3,HOLD=700,YELLOW=CFG.parry*.6;
+const BOSS=['shot','big','bigloop','bigcorner','bigbeam','bigcross'],GAP=2600,SETTLE=500,PER_PAGE=3,HOLD=700,YELLOW=CFG.parry*.6;
 
 /* ---------- guide strokes: what Nib draws ---------- */
 const cell=()=>1/G.page.n,find=(k,f)=>alive().find(e=>e.kind==k&&(!f||f(e))),clip=v=>Math.min(.97,Math.max(.03,v));
@@ -16,6 +16,8 @@ const across=(e,tilt=.28)=>{const c=cell(),w=(e.w/2+.15)*c;return line(e.x-w,e.y
 const ring=(x,y,r)=>{const fit=v=>Math.min(.98-r,Math.max(.02+r,v)),cx=fit(x),cy=fit(y);return Array.from({length:25},(_,i)=>[cx+r*Math.sin(i/24*6.2832),cy-r*Math.cos(i/24*6.2832)])};
 const around=e=>[ring(e.x,e.y,cell()*Math.max(e.w,e.h)*.62)];
 const slash=e=>[across(e)];
+// long ones: twins shorter than the grammar likes would not count at the page's edge
+const twins=e=>[-.3,.3].map(d=>line(e.x-.95*cell(),e.y+cell()*(d+.14),e.x+.95*cell(),e.y+cell()*(d-.14)));
 const cross=e=>[across(e,.42),across(e,-.42)];
 const vee=e=>{const c=cell(),y=e.y+c*(e.y+c*1.1<1?.8:-.8);
  return[[[clip(e.x-c*.45),clip(y-c*.25)],[clip(e.x),clip(y+c*.25)],[clip(e.x+c*.45),clip(y-c*.25)]]]};
@@ -37,6 +39,9 @@ const winding=()=>alive().find(e=>e.wind>0&&!e.move&&!(e.trap>0)&&e.kind!='urchi
 export const ready=()=>G.stamps.some(s=>s&&!(s.cd>0)&&G.ink>=s.ink*CFG.stampCost);
 export let good=0;                   // ms left in which the last doodle is worth keeping
 const boss=(how)=>()=>alive().find(e=>e.wind>.15&&e.move?.stop==how);
+// a big move that wants a shape on the boss: the guide is the ideal answer
+const shape=(how,say)=>({k:'big'+how,p:21,say,no:'Right on the boss!',praise:'STOPPED!',end:'stop',
+ find:boss(how),g:answer,ok:(a,st,q,e)=>solves(a,e),gone:e=>e.dead||!(e.wind>0)});
 
 // k, p = first page, say, no = after a wrong doodle, find = the target (true: none, falsy: not now),
 // g = guide strokes, ok = is this drawing the asked-for action, end = what finishes it (an event, or a test)
@@ -70,7 +75,15 @@ export const LESSONS=[
  {k:'crab',p:1,say:'That claw blocks lines. Circle the crab!',no:'Go all the way round the crab!',praise:'Claw down!',find:()=>find('crab',e=>e.guard),g:around,ok:loopIt},
  {k:'urchin',p:1,say:'Spiky! Never slash it. Circle it!',no:'Circle it, without touching!',praise:'Trapped!',find:()=>find('urchin',e=>!(e.trap>0)),g:around,ok:loopIt},
  {k:'puffer',p:1,say:'It is about to burst! Hit it first!',no:'Hit the puffball!',praise:'Pop!',find:()=>find('puffer',e=>e.puff>.3),g:slash,ok:hitIt},
- {k:'mug',p:1,say:'He hides in his mug. Hit him while he peeks!',no:'Hit him, right on the mug!',praise:'Got him!',find:()=>find('mug',e=>!e.hide),g:slash,ok:hitIt}];
+ {k:'mug',p:1,say:'He hides in his mug. Hit him while he peeks!',no:'Hit him, right on the mug!',praise:'Got him!',find:()=>find('mug',e=>!e.hide),g:slash,ok:hitIt},
+ shape('corner','Jam the blades: draw a big V on her!'),shape('beam','Two matching lines cut the fire!'),shape('cross','Cross it out, quick!'),
+ // only past page CFG.last
+ {k:'ruler',p:21,say:'His shield stops lines. Draw two matching lines!',no:'Two the same, right through him!',praise:'Round the shield!',find:()=>find('ruler',e=>e.guard),g:twins,
+  ok:(a,s,q,e)=>a.beams.length>0&&touches(s,e)},
+ {k:'doll',p:21,say:'There is a smaller one inside. Cross her out!',no:'Two lines, right across her!',praise:'Smaller!',find:()=>find('doll'),g:cross,ok:(a,s,q,e)=>a.cross.some(p=>near(p,e)<=CFG.burstR)},
+ {k:'gator',p:21,say:'His bite staples your stamps. Hit him first!',no:'Hit the gator!',praise:'Got him!',find:()=>find('gator',e=>e.wind>.15),g:slash,ok:hitIt},
+ {k:'moth',p:21,say:'She dodges lines. A sharp V sends a spark!',no:'A sharp V, close to her!',praise:'Zap!',find:()=>find('moth',e=>!(e.trap>0)),g:vee,
+  ok:(a,s,q,e)=>a.corners.some(c=>near(c,e)<=.2)}];
 
 /* ---------- running one ---------- */
 let gap=0,settle=SETTLE,count=0;

@@ -367,6 +367,6 @@ export function snapshot(w=720,shot){
  put(coilArt(S,1));
  if(page){monsters(c,page,0,side,by,S,{flat:true,look:[0,1]});if(!shot)blots(c,side,by,S,th);brush(c,ink,side,by,S,th)}
  c.save();c.translate(w/2,w*.03+logo*.22);drawLogo(c,logo,0,th);c.restore();
- tag(`Page ${G.wave} · ${Math.round(G.score).toLocaleString('en-US')} points`,by+S+w*.095,w*.058,PAL.yellow);
+ tag(`Page ${G.wave}${G.ended?' · unlimited':''} · ${Math.round(G.score).toLocaleString('en-US')} points`,by+S+w*.095,w*(G.ended?.047:.058),PAL.yellow);
  tag(location.protocol=='https:'?(location.host+location.pathname).replace(/(index\.html)?$/,'').replace(/\/$/,''):'Anything you draw is a spell!',by+S+w*.2,w*.034,PAL.white);
  return pic}

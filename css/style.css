@@ -47,7 +47,9 @@ h1,h2,h3{font-weight:700}
 #hearts.beat svg:first-child{animation:beat 1s infinite}
 .r2{display:flex;align-items:center;gap:10px;min-width:0}
 #pageTab{--r:-2deg;display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;min-width:54px;min-height:44px;padding:5px 9px 3px;line-height:1}
-#pageTab small{font-size:14px}#pageTab b{font-size:25px}
+#pageTab small{font-size:14px}#pageTab b{font-size:25px;white-space:nowrap}
+#pageTab i{font-style:normal;font-size:12px}
+#pageTab:has(i),#pageTab.far{padding-left:1px;padding-right:1px}#pageTab.far small{font-size:11px} /* no wider than the room beside six stickers */
 #pageTab.flip{animation:flip .5s}
 #scorebox{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 #score{font-size:clamp(19px,6vw,26px);line-height:1;text-shadow:2px 0 0 var(--white),-2px 0 0 var(--white),0 2px 0 var(--white),0 -2px 0 var(--white)}
@@ -238,6 +240,21 @@ h1,h2,h3{font-weight:700}
 .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;list-style:none}
 .chips li{display:flex;align-items:center;gap:5px;font-size:15px;padding:1px 10px;background:var(--yellow);border:2.5px solid var(--ink);border-radius:10px}
 
+.road{display:flex;align-items:center;gap:3px;list-style:none}
+.road li{flex:1;aspect-ratio:1;background:var(--white);border:2px solid var(--ink);border-radius:3px}
+.road li.boss{flex:1.7;border-radius:5px;border-width:2.5px}
+.road li.on{background:var(--green)}.road li.boss.on{background:var(--red)}
+.road li.boss:not(.on){background:var(--pink)}
+
+/* page 20 beaten */
+#ov.s-end{background:var(--scrawls),var(--t-desk);gap:14px}
+.cheer{width:130px;height:130px}
+.words{width:min(100% - 44px,400px);font-size:19px;padding:8px 14px}
+.late{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:6px;list-style:none;width:min(100% - 20px,430px)}
+.late li{display:flex;flex-direction:column;align-items:center;font-size:15px}
+.late canvas{width:62px;height:62px}.late .boss canvas{width:90px;height:90px}
+.s-end .huge{min-height:76px;font-size:32px;padding:6px 30px}
+
 /* wide screens: the page takes the full height, the HUD sits beside it on two note pads */
 @media (min-aspect-ratio:13/10) and (min-width:640px){
  /* the corridor fills the window; the pads float on its walls, clear of the page in the middle */
@@ -293,6 +310,8 @@ h1,h2,h3{font-weight:700}
  .nibhome{width:80px;height:70px;right:-6px}
  .card{min-height:100px;padding:9px 10px 11px}.disc{width:96px;height:96px}.card .disc svg{width:80px;height:80px}.card .txt>b{font-size:22px}.card .txt>span{font-size:16px}.cards{gap:17px}
  .sheet{gap:12px;padding:18px 16px}
+ #ov.s-end{gap:10px}.cheer{width:88px;height:88px}.words{font-size:17px}
+ .late{gap:4px}.late li{font-size:13px}.late canvas{width:46px;height:46px}.late .boss canvas{width:66px;height:66px}.s-end .huge{min-height:62px;font-size:28px}
  .s-over{gap:8px!important}.hero canvas{height:80px;width:84px}.shot canvas{width:120px;height:66px}.stats{gap:10px 14px}.stats .total b{font-size:38px}.s-over .sheet{gap:9px;padding:14px 16px}
 }
 

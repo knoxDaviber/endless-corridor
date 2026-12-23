@@ -22,8 +22,13 @@ function numbers(){
 
 on('kill',e=>{burst(e.x,e.y,12,[PAL.orange,PAL.pink,PAL.green,PAL.sky][e.id%4]);sfx.pop()});
 const size=()=>Math.max(.9,Math.min(1.4,V.S/400)),isBoss=e=>!!KINDS[e.kind].boss;
+const over=(e,t,col)=>float(e.x,Math.max(.08,e.y-.07),t,col,23*size());
+on('layer',e=>{sfx.layer();burst(e.x,e.y,14,PAL.pink);over(e,'Smaller!',PAL.yellow)});
+on('dodge',e=>{sfx.dodge();over(e,'Missed!',PAL.white)});
+on('staple',()=>{sfx.staple();emit('toast','He stapled your stamp shut!')});
 const talk=(e,k,odds=1)=>{if(isBoss(e)&&!e.dead&&Math.random()<odds){const l=VOICE[e.kind][k];speak(e,l[Math.floor(Math.random()*l.length)])}};
 const jolt=k=>{if(settings.shake&&!settings.calm)G.shk=Math.max(G.shk,k)};
+on('kill',e=>{if(G.wave==CFG.last&&!G.ended&&isBoss(e)&&!settings.calm)for(const c of[PAL.yellow,PAL.pink,PAL.sky,PAL.green,PAL.orange])burst(e.x,e.y,24,c)}); // the last boss
 on('hurt',(e,blocked)=>{blocked?sfx.block():sfx.hurt();
  if(!isBoss(e))fx('scratch',{x:e.x,y:e.y,r:Math.max(.13,.6/G.page.n)});
  float(isBoss(e)?.5:Math.max(.14,Math.min(.86,e.x)),isBoss(e)?.5:Math.max(.08,e.y-.45/G.page.n),blocked?'SHIELDED!':'OUCH!',blocked?PAL.sky:PAL.red,27*size());

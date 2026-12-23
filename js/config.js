@@ -1,6 +1,7 @@
 // All tuning lives here. Lengths are in board units (0..1), times in ms unless noted.
 export const CFG={
  hp:5,R:.045,idle:650,turn:1100,
+ last:20,                                        // clearing this page finishes the sketchbook; playing on is optional
  ink:{max:4,regen:.45,kill:.2,min:.3},           // regen per second; min = least ink a stroke costs
  wind:1700,crit:2,stagger:2500,                  // hit during wind-up = crit + attack pushed back
  windMax:2,                                      // ordinary monsters winding up at once: more is noise
@@ -27,6 +28,14 @@ export const KINDS={
  shark:{n:'Eraser Shark',hp:7,w:2,T:11.5,cost:3.5,from:13,d:'A pink eraser with teeth. Swims along its row and rubs out whatever you are drawing there.'},
  mug:{n:'Mugsy',hp:5,T:11,cost:3,from:14,d:'A hermit crab in a chipped mug. Hit him when he peeks, or crack the mug with an explosion.'},
  eel:{n:'Zigzeel',hp:10,w:3,T:13,cost:4,from:16,d:'Three squares long. Draw along him: the longer the line, the more it hurts.'},
+ // late = only past page CFG.last
+ ruler:{n:'Sir Ruler',hp:7,T:11,cost:4,from:21,late:1,d:'His set square stops almost everything. Two matching lines go right round it, and he lowers it to attack.'},
+ doll:{n:'Nesting Nell',hp:4,T:11,cost:4,from:22,late:1,d:'Pop her and a smaller, angrier one hops out. Then another. Hit her many times in one doodle.'},
+ gator:{n:'Staple Gator',hp:9,w:2,T:12,cost:4.5,from:23,late:1,d:'His bite staples one of your stamps shut for a while. Strike first!'},
+ moth:{n:'Paper Moth',hp:4,T:10,cost:3.5,from:24,late:1,d:'Flutters away from lines. Sparks always find her, and a circle holds her still.'},
+ boss_grind:{n:'Granny Grind',hp:40,T:6.5,boss:1,late:1,d:'A pencil sharpener with an appetite, and you are holding a pen. Jam her blades with a sharp corner.'},
+ boss_dragon:{n:'Foldzilla',hp:42,T:6.5,boss:1,late:1,d:'Folded from one sheet of paper, and very proud of it. Two matching lines cut his fire in half.'},
+ boss_blank:{n:'The Blank Page',hp:44,T:6.5,boss:1,late:1,d:'What every artist fears most. It rubs out everything. Put a big cross on it.'},
  boss_eyes:{n:'The Evil Eyes',hp:24,T:6.5,boss:1,d:'Two giant fish pretending to be one giant face. Only the open eye can be hurt.'},
  boss_claw:{n:'King Claw',hp:31,T:6.5,boss:1,d:'All claw. Circle him to make him drop his guard.'},
  boss_chomp:{n:'Captain Chomp',hp:37,T:6.5,boss:1,d:'Pop his two fists first, then go for the teeth.'},
@@ -37,15 +46,22 @@ export const MOVES={
  boss_eyes:[{k:'bubble',shots:2,say:'Bubbles! Slash them!'},{k:'glare',stop:'hit',atk:1,say:'Evil glare! Poke that eye!'}],
  boss_claw:[{k:'shell',shots:3,say:'Shell toss! Slash them!'},{k:'slam',stop:'loop',atk:2,say:'Claw slam! Circle him!'}],
  boss_chomp:[{k:'tooth',shots:3,say:'Loose teeth! Slash them!'},{k:'hook',stop:'hit',atk:2,part:1,say:'Big punch! Hit that fist!'},{k:'bite',stop:'hit',atk:2,say:'Big bite! Hit his face!'}],
- boss_spill:[{k:'blob',shots:4,say:'Ink rain! Slash it!'},{k:'slap',stop:'hit',atk:2,part:1,say:'Tentacle slap! Hit that arm!'},{k:'flood',stop:'hit',atk:2,say:'Ink flood! Hit her face!'}]};
+ boss_spill:[{k:'blob',shots:4,say:'Ink rain! Slash it!'},{k:'slap',stop:'hit',atk:2,part:1,say:'Tentacle slap! Hit that arm!'},{k:'flood',stop:'hit',atk:2,say:'Ink flood! Hit her face!'}],
+ boss_grind:[{k:'shaving',shots:4,say:'Sharp shavings! Slash them!'},{k:'grind',stop:'corner',atk:2,say:'Pen grinder! Jam her with a V!'}],
+ boss_dragon:[{k:'plane',shots:4,say:'Paper planes! Slash them!'},{k:'fire',stop:'beam',atk:2,say:'Paper fire! Draw two matching lines through him!'}],
+ boss_blank:[{k:'crumb',shots:5,say:'Eraser crumbs! Slash them!'},{k:'blank',stop:'cross',atk:2,say:'It wants a blank page! Cross it out!'},{k:'rubout',stop:'loop',atk:2,say:'It rubs you out! Circle it!'}]};
 // How they get about between attacks: a step takes ms, with a rest after it. near = one square at a time, row = sideways if possible.
-export const ROAM={boss_eyes:{ms:1000,rest:1300,near:1},boss_claw:{ms:480,rest:1000,row:1},boss_chomp:{ms:650,rest:1700},boss_spill:{ms:950,rest:1700}};
+export const ROAM={boss_eyes:{ms:1000,rest:1300,near:1},boss_claw:{ms:480,rest:1000,row:1},boss_chomp:{ms:650,rest:1700},boss_spill:{ms:950,rest:1700},
+ boss_grind:{ms:700,rest:1500,near:1},boss_dragon:{ms:1000,rest:1400},boss_blank:{ms:900,rest:1200}};
 // Who they are, in their own words. in: arrives, hit: hurt you, stop: you foiled a big move, mad: half beaten, go: on the move
 export const VOICE={
  boss_eyes:{in:['Look at us!'],hit:['Saw that coming!','Blink and you miss it!'],stop:['Ow, my eye!','That was MY eye!'],mad:['You woke the other one!'],go:['No, left! LEFT!','Stop copying me!','Who is steering?']},
  boss_claw:{in:['Kneel, doodle!'],hit:['Pinched!','By royal decree!'],stop:['My royal bits!','Unhand the hand!'],mad:['Guards! ...I have guards?'],go:['Sideways is forwards!','Make way!','The King scuttles!']},
  boss_chomp:{in:['All hands on deck! Both!'],hit:['Right on the chin!','Chomp first, ask later!'],stop:['Me good fist!','Shiver me molars!'],mad:['Now I am BITEY!'],go:['Heave... HO!','Mind the floor!','Coming aboard!']},
- boss_spill:{in:['Oh dear. I have spilled.'],hit:['Blotted you, darling!','That never washes out!'],stop:['How rude!','My good arm!'],mad:['You ruined my evening!'],go:['Mind the puddle!','Excuse me, darling.','Splish!']}};
+ boss_spill:{in:['Oh dear. I have spilled.'],hit:['Blotted you, darling!','That never washes out!'],stop:['How rude!','My good arm!'],mad:['You ruined my evening!'],go:['Mind the puddle!','Excuse me, darling.','Splish!']},
+ boss_grind:{in:['Come closer, dearie. Bring the pen.'],hit:['Nice and pointy!','Waste not, want not!'],stop:['My good blades!','Ooh, that jams!'],mad:['Now I am turning!'],go:['Where did I put my glasses?','Mind the shavings, dearie.','Round and round we go!']},
+ boss_dragon:{in:['Behold! One sheet, no glue!'],hit:['A crease above the rest!','Folded you!'],stop:['You CREASED me!','Not the wings!'],mad:['Refold! REFOLD!'],go:['Make room, I crumple easily.','Fold here. Then here.','Magnificent, am I not?']},
+ boss_blank:{in:['...'],hit:['Nothing here now.','Start over.'],stop:['A mark? On ME?','That will not rub out!'],mad:['No more ideas. None.'],go:['You had an idea? Gone.','So white. So empty.','Just one line. I dare you.']}};
 export const BOSSES=['boss_eyes','boss_claw','boss_chomp','boss_spill'];
 // Grammar: what each part of a drawing does. i = icon strokes in 0..1.
 const ring=(r,n=24)=>Array.from({length:n+1},(_,i)=>[.5+r*Math.cos(i/n*6.2832),.5+r*Math.sin(i/n*6.2832)]);

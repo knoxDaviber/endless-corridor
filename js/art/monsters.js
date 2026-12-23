@@ -5,6 +5,7 @@ import {KINDS} from '../config.js';
 import {KEY} from './crew-key.js';
 import {CREW_A} from './crew-a.js';
 import {CREW_B} from './crew-b.js';
+import {CREW_C} from './crew-c.js';
 import {statusOver,death} from './status.js';
 import {settings} from '../state.js';
 const PAD=.42,MAX=420;let cache=new Map(),tag='',scratch,budget=0,stamp=-1;
@@ -13,16 +14,17 @@ const q=(v,n)=>Math.round((v||0)*n)/n;
 function pose(e,o){const d=o.look||[0,0],f=e.face||1,big=Math.abs(d[0])+Math.abs(d[1])>.2;
  return{kind:e.kind,id:(e.pair!=null?Math.floor(Math.min(e.id,e.pair)/2):e.id)%3,w:e.w||1,h:e.h||1,face:f,
   wind:Math.ceil((e.wind||0)*3)/3,hit:(e.atk||0)>.4?1:0,fl:(e.fl||0)>(e.dead?.8:.4)&&!settings.calm?1:0,hurt:(e.fl||0)>.15||e.daze>0||!!e.dead,guard:e.guard!==false&&!(e.trap>0),trap:e.trap>0?1:0,bubble:!!e.bubble,angry:!!e.angry,open:e.open||0,
-  fists:e.fists?.map(v=>v>0?1:0),arms:e.arms?.map(v=>v>0?1:0),puff:q(e.puff,4),hide:!!e.hide,heal:e.heal>0?1:0,low:e.max>1&&e.hp<=e.max*.35,lx:big?Math.sign(d[0])*.75:0,ly:big?Math.sign(d[1])*.6:0}}
+  fists:e.fists?.map(v=>v>0?1:0),arms:e.arms?.map(v=>v>0?1:0),puff:q(e.puff,4),layer:e.layer||0,hide:!!e.hide,heal:e.heal>0?1:0,low:e.max>1&&e.hp<=e.max*.35,lx:big?Math.sign(d[0])*.75:0,ly:big?Math.sign(d[1])*.6:0}}
 function sprite(e,fr,s,o,blink){
  const p={...pose(e,o),blink:blink&&fr==9},head=JSON.stringify(p),k=head+s+'/'+fr;let c=cache.get(k);if(c)return c;
  if(budget<=0)for(let i=1;i<LOOP;i++)if(c=cache.get(head+s+'/'+(fr+i)%LOOP))return c; // busy frame: reuse a neighbour drawing
- budget--;const f=KEY[e.kind]||CREW_A[e.kind]||CREW_B[e.kind],rig=f(p,fr*FRAME,{look:[p.lx,p.ly]}),W=Math.ceil((p.w+PAD*2)*s),H=Math.ceil((p.h+PAD*2)*s);
+ budget--;const f=KEY[e.kind]||CREW_A[e.kind]||CREW_B[e.kind]||CREW_C[e.kind],rig=f(p,fr*FRAME,{look:[p.lx,p.ly]}),W=Math.ceil((p.w+PAD*2)*s),H=Math.ceil((p.h+PAD*2)*s);
  scratch??=document.createElement('canvas');scratch.width=W;scratch.height=H;const x=scratch.getContext('2d',{willReadFrequently:true}),fx=rig.sx||1;
  x.translate(W/2,H/2);x.scale(s*fx,s);render(x,rig.parts,fr*FRAME,{shadow:o.theme?.shadow,flash:p.fl,tint:rig.tint,fx,flat:o.flat});
  c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(scratch,0,0);c.u=1/s;cache.set(k,c);if(cache.size>MAX)cache.delete(cache.keys().next().value);return c}
+export const drawn=k=>!!(KEY[k]||CREW_A[k]||CREW_B[k]||CREW_C[k]);
 export function drawMonster(ctx,e,s,now,o={}){
- if(!(KEY[e.kind]||CREW_A[e.kind]||CREW_B[e.kind]))return;
+ if(!drawn(e.kind))return;
  if(now!==stamp){stamp=now;budget=4}
  const res=Math.round(s*ctx.getTransform().a*1.1)||1,t=(o.theme?.k||'')+settings.calm; // per size and paper
  if(t!==tag){tag=t;cache.clear()}

@@ -11,7 +11,10 @@ function load(){for(const k of SFX)fetch(new URL(`../assets/sfx/${k}.mp3`,import
  const i=b.getChannelData(0).findIndex(v=>Math.abs(v)>.006);buf[k]={b,at:Math.max(0,i)/b.sampleRate} // some decoders keep the mp3's leading silence
 }).catch(e=>console.warn('sfx',k,e))}
 function source(b,v){const s=A.ac.createBufferSource(),g=A.ac.createGain();s.buffer=b;g.gain.value=v;s.connect(g);g.connect(A.m);return{s,g}}
+// newer events borrow an existing sound
+const ALIAS={shaving:'throw',plane:'throw',crumb:'shell',grind:'tell',fire:'beam',blank:'slam',rubout:'erase',layer:'pop',dodge:'peel',staple:'stamp'};
 function play(k){
+ k=ALIAS[k]||k;
  const n=performance.now();if(!ok()||!buf[k]||n-last[k]<40)return;last[k]=n;
  const{s}=source(buf[k].b,GAIN[k]||1);if(!TUNES.includes(k))s.playbackRate.value=.96+Math.random()*.08;s.start(0,buf[k].at)}
 // draw is called for every point of a stroke: one looping scribble, heard only while the calls keep coming
@@ -26,7 +29,7 @@ export const sfx=new Proxy({},{get:(o,k)=>k=='draw'?draw:()=>play(k)}); // any n
 const LOOPS={title:47.8089,notebook:37.1506,graph:39.78546,kraft:49.91583,night:40.43208,boss:37.98213},PRE=.5,LOUD=.25;
 let want='',playing=null; // {s: source, g: gain}
 async function music(){
- const a=A.ac,t=a.currentTime,k=!settings.music?'':!G.page||G.state=='menu'||G.state=='over'?'title':G.page.boss?'boss':G.page.theme.k;
+ const a=A.ac,t=a.currentTime,k=!settings.music?'':!G.page||G.state=='menu'||G.state=='over'||G.state=='end'?'title':G.page.boss?'boss':G.page.theme.k;
  playing?.g.gain.setTargetAtTime(G.state=='pause'||G.lesson?LOUD*.4:LOUD,t,.25);
  if(k==want)return;want=k;
  if(playing){playing.g.gain.setTargetAtTime(0,t,.25);playing.s.stop(t+1.5);playing=null}

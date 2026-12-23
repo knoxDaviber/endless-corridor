@@ -2,11 +2,11 @@
 import {G,V,settings,saveSettings,load,save,maxInk,sticker} from './state.js';
 import {CFG,KINDS,STICKERS,GRAMMAR,MASTERS,TRICKS} from './config.js';
 import {on} from './bus.js';
-import {newGame,stamp,keepStamp,pickSticker,alive} from './combat.js';
+import {newGame,stamp,keepStamp,pickSticker,keepGoing,alive} from './combat.js';
 import {plen} from './util.js';
 import {lessonStep,skipLesson,focus,good,ready} from './lessons.js';
 import {PAL,THEMES} from './art/palette.js';
-import {drawMonster} from './art/monsters.js';
+import {drawMonster,drawn} from './art/monsters.js';
 import {icon} from './art/icons.js';
 import {drawLogo} from './art/letters.js';
 import {drawNib} from './art/nib.js';
@@ -68,6 +68,10 @@ function pen(x,strokes,w,h,p){
  if(p<1&&tip){x.fillStyle=PAL.ink;x.beginPath();x.arc(...tip,w*.05,0,7);x.fill()}}
 const model=(kind,id=0)=>{const K=KINDS[kind];return{id,kind,w:K.w||(K.boss?2:1),h:K.boss?2:1,hp:1,max:1,t:1,T:1,face:-1,guard:true,open:0,puff:.25,
  fists:kind=='boss_chomp'?[1,1]:null,arms:kind=='boss_spill'?[1,1,1,1]:null}};
+// a still picture of one monster; hidden: a dark shadow that lets a little through
+function beast(c,kind,hidden){paint(c,(x,w,h)=>{const e=model(kind),s=Math.min(w/(e.w+.6),h/(e.h+.6));
+ x.translate(w/2,h/2+s*.06);drawMonster(x,e,s,0,{flat:true,theme:THEMES[0]});
+ if(hidden){x.globalCompositeOperation='source-atop';x.globalAlpha=.84;x.setTransform(1,0,0,1,0,0);x.fillStyle=PAL.ink;x.fillRect(0,0,c.width,c.height);x.globalAlpha=1;x.globalCompositeOperation='source-over'}})}
 
 /* ---------- screens ---------- */
 let screen='',goBack=null,acts={};
@@ -99,13 +103,16 @@ function parade(x,W,H,now){
 export function showMenu(){
  G.state='menu';G.guide=null;G.lesson=null;theme(THEMES[0]);
  const best=load('best',{}),d=load('daily',{}),db=d.d==today()?d.score:0,
+  goal=best.ends||best.score||best.wave>1 // saves from before page 20 counted can be past it without a finish
+   ?`Highest page ${best.wave}${best.ends||best.wave>CFG.last?'':' of '+CFG.last}${best.score?` · ${fmt(best.score)} points`:''}`
+   :`${CFG.last} pages to fill. Your first one is waiting!`,
   day=new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
  const o=show('title',`
   <div class="brand"><canvas class="logo" role="img" aria-label="Endless Corridor"></canvas><p class="tagline">Anything you draw is a spell!</p></div>
   <nav class="menu"><div class="perch"><canvas class="nibhome" aria-hidden="true"></canvas>${btn('play','green huge',icon('play',42)+'<b>Play</b>','data-focus')}</div>
    ${btn('daily','sky',icon('daily',34)+`<span><b>Daily Page</b><small>${day} · ${db?'best '+fmt(db):'not played yet'}</small></span>`)}
    <div class="duo">${btn('book','pink',icon('book',30)+'<b>Doodlebook</b>')}${btn('settings','white',icon('gear',30)+'<b>Settings</b>')}</div></nav>
-  <p class="cut cream note"><i class="tape"></i>${best.score?`Best: page ${best.wave} · ${fmt(best.score)} points`:'Your first page is waiting!'}</p>
+  <p class="cut cream note"><i class="tape"></i>${goal}</p>
   <canvas class="parade" aria-hidden="true"></canvas>`,
   {play:()=>start(false),daily:()=>start(true),book:()=>showBook(showMenu),settings:()=>showSettings(showMenu)});
  paint(o.querySelector('.logo'),(x,w,h,now)=>{x.translate(w/2,h/2);drawLogo(x,Math.min(w,h*2)*.96,settings.calm?0:now)});
@@ -143,7 +150,7 @@ function showBook(back){
   monsters:()=>{const all=Object.entries(KINDS),met=all.filter(([k])=>B.met[k]),rest=all.filter(([k])=>!B.met[k]);
    return`<p class="count">Monsters met: ${met.length} of ${all.length}</p>`+met.map(([k,v])=>
     `<article class="cut cream beast"><canvas data-m="${k}" role="img" aria-label="${v.n}"></canvas><div><h3>${v.n}</h3><p>${v.d}</p><small>Popped ${B.popped[k]||0}</small></div></article>`).join('')+
-    (rest.length?`<div class="slots">${rest.map(([k])=>`<article class="slot"><canvas data-m="${k}" role="img" aria-label="Unknown monster"></canvas><span>???</span></article>`).join('')}</div>`:'')}};
+    (rest.length?`<div class="slots">${rest.map(([k,v])=>`<article class="slot"><canvas data-m="${k}" role="img" aria-label="Unknown monster"></canvas><span>${v.late?'Past page '+CFG.last:'???'}</span></article>`).join('')}</div>`:'')}};
  const tabs=[['spells','Spells','sky'],['secrets','Secrets','lilac'],['monsters','Monsters','green']];
  const o=show('book',`<div class="bookhead">${btn('back','white',icon('back',26),'aria-label="Back" data-focus')}<h2>Doodlebook</h2></div>
   <div class="tabs" role="tablist">${tabs.map(([k,n,c])=>`<button class="tab ${c}" role="tab" aria-selected="${tab==k}" data-go="tab" data-k="${k}">${n}</button>`).join('')}</div>
@@ -151,9 +158,7 @@ function showBook(back){
   {back,tab:b=>{tab=b.dataset.k;showBook(back);$(`.tab[data-k="${tab}"]`).focus()}},back);
  o.querySelectorAll('canvas[data-g]').forEach((c,i)=>{const id=c.dataset.g,q=(id[0]=='g'?GRAMMAR:MASTERS).find(v=>v.k==id.slice(2));
   paint(c,(x,w,h,now)=>pen(x,q.i,w,h,settings.calm?1:Math.min(1,(now+i*400)%3000/1900)))});
- o.querySelectorAll('canvas[data-m]').forEach(c=>{const k=c.dataset.m;paint(c,(x,w,h)=>{const e=model(k),s=Math.min(w/(e.w+.6),h/(e.h+.6));
-  x.translate(w/2,h/2+s*.06);drawMonster(x,e,s,0,{flat:true,theme:THEMES[0]});
-  if(!B.met[k]){x.globalCompositeOperation='source-in';x.setTransform(1,0,0,1,0,0);x.fillStyle=PAL.grey;x.fillRect(0,0,c.width,c.height);x.globalCompositeOperation='source-over'}})})}
+ o.querySelectorAll('canvas[data-m]').forEach(c=>beast(c,c.dataset.m,!B.met[c.dataset.m]))}
 
 /* ---------- settings and pause ---------- */
 const SET=[['sound','Sound','Pops, scribbles and booms'],['music','Music','A little tune while you play'],['shake','Screen shake','Wobble when you get hit'],
@@ -169,7 +174,7 @@ let resumeTo='play';
 function showPause(){
  const mine=Object.entries(G.stickers).map(([k,l])=>`<li>${disc(k,34)}<span><b>${STICKERS[k].n}${l>1?' x'+l:''}</b><br>${STICKERS[k].d}</span></li>`).join('');
  const o=show('pause',`<h2 class="cut yellow head">Paused</h2>${sheet(`<p class="sub">${G.daily?'Daily Page':'Page'} ${G.wave} · ${fmt(G.score)} points</p>
-  ${btn('resume','green',icon('play',28)+'<b>Keep drawing</b>','data-focus')}
+  ${road()}${btn('resume','green',icon('play',28)+'<b>Keep drawing</b>','data-focus')}
   <div class="duo slim">${btn('book','pink',icon('book',24)+'Doodlebook')}${btn('settings','white',icon('gear',24)+'Settings')}</div>
   ${mine?`<ul class="mine">${mine}</ul>`:''}${btn('quit','cream','Quit to title')}`,2)}`,
   {resume,book:()=>showBook(showPause),settings:()=>showSettings(showPause),quit:showMenu})}
@@ -177,18 +182,46 @@ export function pause(){if(G.state!='play'&&G.state!='turn')return;resumeTo=G.st
 export function resume(){if(G.state!='pause')return;hide();G.state=resumeTo}
 export function togglePause(){if(goBack)return goBack();G.state=='pause'?resume():pause()}
 
+/* ---------- the way to page 20, and what comes after ---------- */
+// one small square a page, the boss pages bigger
+const road=()=>`<ol class="road" role="img" aria-label="${G.ended?`All ${CFG.last} pages beaten`:`Page ${G.wave} of ${CFG.last}`}">${
+ Array.from({length:CFG.last},(_,i)=>`<li class="${(i+1)%5?'':'boss'}${G.ended||i<G.wave?' on':''}"></li>`).join('')}</ol>`;
+let top=null,snapshot=null,record0={wave:0,score:0,told:false}; // record0: the bests as this run began
+function saveBest(ends=0){
+ const best=load('best',{}),day=String(G.seed).slice(6);
+ save('best',{wave:Math.max(G.wave,best.wave||0),score:Math.max(G.score,best.score||0),ends:(best.ends||0)+ends});
+ if(G.daily){const d=load('daily',{});save('daily',{d:day,score:Math.max(G.score,d.d==day?d.score:0)})}}
+const getSnapshot=()=>import('./render.js').then(R=>snapshot=R.snapshot).catch(()=>{});
+// saved page by page, so closing the app loses nothing
+function reached(){
+ const best=load('best',{});
+ if(G.wave==1)record0={wave:best.wave||0,score:best.score||0,told:false};
+ if(G.wave>(best.wave||0))save('best',{...best,wave:G.wave});
+ if(!record0.told&&record0.wave>=3&&G.wave>record0.wave){record0.told=true;setTimeout(()=>toast('New highest page!'),G.page.boss?2300:0)}} // after the boss's name
+
+function showEnd(){
+ G.guide=null;getSnapshot();sfx.master();
+ const opened=performance.now(),soon=()=>performance.now()-opened<450, // a stroke that was still coming down must not press anything
+  late=Object.keys(KINDS).filter(k=>KINDS[k].late&&drawn(k));
+ const o=show('end',`<canvas class="cheer" aria-hidden="true"></canvas><h2 class="cut yellow head" tabindex="-1" data-focus>You did it!</h2>
+  <p class="cut white words">You beat all ${CFG.last} pages. You get all your hearts back, and now it is unlimited: how far can you go?</p>
+  ${late.length?`<h3>Only past page ${CFG.last}</h3>${[late.filter(k=>!KINDS[k].boss),late.filter(k=>KINDS[k].boss)].map(l=>`<ul class="late">${l.map(k=>`<li class="${KINDS[k].boss?'boss':''}"><canvas data-k="${k}" role="img" aria-label="Unknown monster"></canvas>???</li>`).join('')}</ul>`).join('')}`:''}
+  ${btn('go','green huge',icon('play',34)+'<b>Keep going!</b>')}
+  ${btn('share','white',icon('share',22)+'<span>Share</span>','aria-label="Share a picture"')}`,
+  {go:()=>{if(soon())return;hide();keepGoing()},share:b=>{if(!soon())share(b)}});
+ paint(o.querySelector('.cheer'),nib('cheer',.76));
+ o.querySelectorAll('.late canvas').forEach(c=>beast(c,c.dataset.k,true))}
+
 /* ---------- game over ---------- */
-let top=null,snapshot=null;
 function showOver(){
  if(G.state!='over'||screen=='over')return;
- const best=load('best',{}),isNew=G.score>(best.score||0),day=String(G.seed).slice(6);
- save('best',{wave:Math.max(G.wave,best.wave||0),score:Math.max(G.score,best.score||0)});
- if(G.daily){const d=load('daily',{});save('daily',{d:day,score:Math.max(G.score,d.d==day?d.score:0)})}
- import('./render.js').then(R=>snapshot=R.snapshot).catch(()=>{});
+ const isNew=G.score>record0.score||record0.wave>0&&G.wave>record0.wave,left=CFG.last+1-G.wave,near=!G.ended&&left<=8;
+ saveBest();getSnapshot();
  const secrets=MASTERS.filter(m=>G.found.includes(m.k));
  const o=show('over',`<h2 class="cut yellow head" tabindex="-1" data-focus>Scribbled out!</h2>
-  <div class="hero"><canvas aria-hidden="true"></canvas>${isNew?'<p class="ribbon">New best!</p>':'<div class="bubble"><p>Sharpen up and try again!</p></div>'}</div>
-  ${sheet(`<div class="stats"><div class="cut yellow total"><b>${fmt(G.score)}</b><small>score</small></div><div class="cut sky"><b>${G.wave}</b><small>${G.wave==1?'page':'pages'}</small></div><div class="cut pink"><b>${G.kills}</b><small>popped</small></div></div>
+  <div class="hero"><canvas aria-hidden="true"></canvas><div>${isNew?'<p class="ribbon">New best!</p>':''}${near||!isNew?`<div class="bubble"><p>${near?`Only ${left} page${left>1?'s':''} to go!`:'Sharpen up and try again!'}</p></div>`:''}</div></div>
+  ${sheet(`<div class="stats"><div class="cut yellow total"><b>${fmt(G.score)}</b><small>score</small></div><div class="cut sky"><b>${G.wave}</b><small>${G.wave==1?'page':'pages'}</small><small>Highest page ${load('best',{}).wave}</small></div><div class="cut pink"><b>${G.kills}</b><small>popped</small></div></div>
+   ${road()}
    ${top?'<figure class="shot"><i class="tape"></i><canvas class="bestd" role="img" aria-label="Your best drawing"></canvas><figcaption>Your best doodle</figcaption></figure>':''}
    ${secrets.length?`<p class="sub">Secrets found</p><ul class="chips" aria-label="Secrets found">${secrets.map(m=>`<li>${icon('m_'+m.k,20)}${m.n}</li>`).join('')}</ul>`:''}
    ${btn('again','green',icon('play',28)+'<b>Play again</b>')}
@@ -200,7 +233,8 @@ function share(b){
  const say=t=>b.querySelector('span').textContent=t,c=snapshot?.(1080,top);if(!c)return say('No picture yet');
  // built without waiting, because phones only allow sharing straight from the tap
  const bin=atob(c.toDataURL('image/png').split(',')[1]),file=new File([Uint8Array.from(bin,v=>v.charCodeAt(0))],'endless-corridor.png',{type:'image/png'});
- if(navigator.canShare?.({files:[file]}))navigator.share({files:[file],title:'Endless Corridor',text:`I reached page ${G.wave} with ${fmt(G.score)} points in Endless Corridor, a game where anything you draw is a spell! ${location.origin+location.pathname}`}).catch(()=>{});
+ const did=G.ended?`I beat all ${CFG.last} pages of Endless Corridor${G.wave>CFG.last?` and reached page ${G.wave}`:''} with ${fmt(G.score)} points,`:`I reached page ${G.wave} with ${fmt(G.score)} points in Endless Corridor,`;
+ if(navigator.canShare?.({files:[file]}))navigator.share({files:[file],title:'Endless Corridor',text:`${did} a game where anything you draw is a spell! ${location.origin+location.pathname}`}).catch(()=>{});
  else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);say('Saved!')}}
 
 /* ---------- toasts ---------- */
@@ -214,7 +248,7 @@ const stampsOff=i=>G.lesson&&G.lesson.k!='keep'&&G.lesson.k!='stamp'&&(kick(docu
 export function pressStamp(i){
  if(G.state!='play'||stampsOff(i))return;const s=G.stamps[i];
  if(!s)return G.last?keepStamp(i):toast('Cast a doodle first, then keep it here');
- if(s.cd>0)return toast('That stamp is still drying');
+ if(s.cd>0)return toast(s.stapled?'That stamp is stapled shut':'That stamp is still drying');
  stamp(i)}
 // long press: swap in the last drawing, without using that to skip the cooldown
 function replaceStamp(i){if(G.state!='play'||!G.last||stampsOff(i))return;const cd=G.stamps[i]?.cd||0;keepStamp(i);G.stamps[i].cd=cd}
@@ -237,7 +271,7 @@ const stripes=()=>{const c=document.createElement('canvas'),x=c.getContext('2d')
  x.fillStyle=PAL.white;x.fillRect(0,0,9,9);x.strokeStyle=PAL.ink;x.lineWidth=2.6;x.stroke(new Path2D('M-2 2l4-4M0 9l9-9M7 11l4-4'));return c};
 function stamps(){
  document.querySelectorAll('.stamp').forEach((b,i)=>{const s=G.stamps[i],c=b.querySelector('canvas'),cd=s?Math.ceil(s.cd/CFG.stampCd*48)/48:0,
-  key=`${cd}/${c.clientWidth}x${c.clientHeight}/${themeK}`;
+  key=`${cd}${s?.stapled?'s':''}/${c.clientWidth}x${c.clientHeight}/${themeK}`;
   if(cache['s'+i]===s&&cache['k'+i]===key)return;cache['s'+i]=s;cache['k'+i]=key;
   b.classList.toggle('full',!!s);b.setAttribute('aria-label',s?`Stamp ${i+1}. Tap to use, hold to replace`:`Empty stamp ${i+1}. Tap to keep your last drawing`);
   still(c,(x,w,h)=>{
@@ -248,7 +282,9 @@ function stamps(){
    if(!s){x.strokeStyle=PAL.goldD;x.lineWidth=3.5;x.lineCap='round';x.beginPath();x.moveTo(w/2-8,h/2);x.lineTo(w/2+8,h/2);x.moveTo(w/2,h/2-8);x.lineTo(w/2,h/2+8);x.stroke();return}
    thumb(x,s.strokes,w,h,THEMES[0].pen,3.5,15);
    if(cd>0){x.save();perforated(x,w,h);x.clip();x.beginPath();x.moveTo(w/2,h/2);x.arc(w/2,h/2,w+h,-1.5708-cd*6.2832,-1.5708);x.closePath();
-    x.globalAlpha=.85;x.fillStyle=x.createPattern(hatch||=stripes(),'repeat');x.fill();x.globalAlpha=1;x.lineWidth=2.5;x.stroke();x.restore()}})})}
+    x.globalAlpha=.85;x.fillStyle=x.createPattern(hatch||=stripes(),'repeat');x.fill();x.globalAlpha=1;x.lineWidth=2.5;x.stroke();x.restore()}
+   if(s.stapled){x.lineCap=x.lineJoin='round';x.beginPath();[[.2,.56],[.23,.38],[.77,.3],[.8,.48]].forEach(([u,v],i)=>x[i?'lineTo':'moveTo'](w*u,h*v));
+    x.strokeStyle=PAL.ink;x.lineWidth=8;x.stroke();x.strokeStyle=PAL.grey;x.lineWidth=4;x.stroke()}})})}
 
 /* ---------- the tutorial: Nib and the button to press (lessons.js decides, render.js stops time) ---------- */
 let pointed='';
@@ -284,7 +320,8 @@ export function ui(dt=16){
  set('hp',`${G.hp}/${G.maxHp}/${G.sh}`,()=>{const h=$('#hearts');
   h.innerHTML=Array.from({length:G.maxHp},(_,i)=>icon(i<G.hp?'heart':'heartEmpty',24)).join('')+(G.sh?icon('shield',24)+(G.sh>1?`<b>${G.sh}</b>`:''):'');
   h.setAttribute('aria-label',`${G.hp} of ${G.maxHp} hearts${G.sh?`, ${G.sh} shields`:''}`);h.classList.toggle('beat',G.hp==1)});
- set('wave',(G.daily?'d':'')+G.wave,()=>{$('#wv').textContent=G.wave;$('#pageTab small').textContent=G.daily?'Daily':'Page';kick($('#pageTab'),'flip')});
+ set('wave',`${G.daily}/${G.ended}/${G.wave}`,()=>{$('#wv').innerHTML=G.wave+(G.ended?'':`<i>/${CFG.last}</i>`);
+  $('#pageTab small').textContent=G.ended?'Unlimited':G.daily?'Daily':'Page';$('#pageTab').classList.toggle('far',G.ended);kick($('#pageTab'),'flip')});
  scoreShown+=Math.abs(G.score-scoreShown)<2?G.score-scoreShown:(G.score-scoreShown)*k;
  set('score',fmt(scoreShown),v=>{const e=$('#score');e.textContent=v;e.classList.toggle('long',v.length>6)});
  set('combo',G.combo>1?G.combo:0,v=>{const c=$('#combo');c.hidden=!v;c.textContent='combo x'+v;kick(c,'pop')});
@@ -328,7 +365,7 @@ export function initUI(){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 
  on('toast',(m,big)=>{if(!/^Page \d+/.test(m))toast(m,big)}); // the page tab and the boss bar already say this
- on('wave',page=>{record(b=>page.es.forEach(e=>b.met[e.kind]=1));
+ on('wave',page=>{record(b=>page.es.forEach(e=>b.met[e.kind]=1));reached();
   if(G.wave==1){top=null;scoreShown=0;cache={}}});
  on('kill',e=>record(b=>b.popped[e.kind]=(b.popped[e.kind]||0)+1));
  on('cast',a=>{
@@ -339,6 +376,7 @@ export function initUI(){
  on('learned',()=>sfx.learn());
  on('fizzle',()=>{if(G.lesson)G.lesson.wrong=true;kick($('#nib .bubble'),'shake');sfx.fizzle()});
  on('pick',showPick);
+ on('end',()=>{lessonView();saveBest(1);showEnd()}); // the win is saved now: dying later cannot take it away
  on('over',()=>{lessonView();setTimeout(showOver,settings.calm?200:900)});
  on('found',m=>{record(b=>{if(!b.found.includes(m.k))b.found.push(m.k)});note(`${icon('m_'+m.k,30)}<b>Secret found: ${m.n}!</b>`,true)});
  on('hurt',(e,blocked)=>{kick($('#hearts'),'hit');buzz(blocked?25:[50,40,50])});
