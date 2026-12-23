@@ -10,6 +10,8 @@ Written 2026-12-23. Size: S = one short job, M = one session, L = several sessio
 
 ## Part 1: improve the game
 
+**Update:** number 1 is done in the owner's version: page 20 is the goal, then the game is unlimited, with four monsters and three bosses that only live there.
+
 What is strong today: one idea nobody else has (anything you draw is a spell), a look of its own, bosses with character. What is thin: a run has no goal except "further", nothing carries over but a score, the four papers differ only in colour, and your drawings vanish the moment they are cast.
 
 | # | Idea | Why | Size |

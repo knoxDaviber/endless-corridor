@@ -1,8 +1,15 @@
 # Handover
 
-**Status (2026-12-23):** live on GitHub Pages: the overhaul, the bosses round, the tutorial that stops time, the wider tap window and real sound effects. Spec and file contracts: `docs/DESIGN.md`.
+**Status (2026-12-23):** live on GitHub Pages: the overhaul, the bosses round, the tutorial that stops time, real sound effects. Committed here but **not published**: unlimited mode after page 20 with four new monsters and three new bosses. Spec and file contracts: `docs/DESIGN.md`.
 
-## Newest: tutorial that stops time (2026-12-23)
+## Newest: page 20, then unlimited (2026-12-23)
+- Owner's choice: no big ending. Beating page 20 shows one short screen ("You did it!", the shadows of what waits), gives all hearts back and goes on without end. Highest page is saved page by page and shown on the title, with "New highest page!" in play.
+- New past page 20: Sir Ruler 21, Nesting Nell 22, Staple Gator 23, Paper Moth 24, Granny Grind 25, Foldzilla 30, The Blank Page 35. Art in `js/art/crew-c.js`; each has rules, a lesson and a Doodlebook entry. Their sounds borrow existing files (`ALIAS` in `js/audio.js`).
+- Bots: average 9 and good 21 as before; the good bot finishes 50% of runs and then lasts 7 more pages (median).
+- Checked at phone size: the win screen, Granny Grind, Foldzilla and The Blank Page with their warnings, the stapled stamp, pages 23 and 24; no console errors. **Not checked:** a real thumb, the late lessons for the four monsters on screen (rules only), the late boss strikes in a live fight.
+- Open: over 100 seeds the good bot's median page is 19, just under the check's 20 (the check uses 30 seeds).
+
+## Tutorial that stops time (2026-12-23)
 - 17 lessons (`js/lessons.js`): the page freezes under a sheet of tracing paper, Nib asks for one action, only that action counts. Players who saw the old tips skip the lessons with the same names; Settings has "Play the tutorial again".
 - Tap window 380 to 500 ms (`CFG.parry`), "TAP!" on ordinary monsters too, a short buzz on blocks, crits and foiled bosses.
 - Checked: `node dev/lessons.test.mjs`, grammar, sim (average 9, good 21, stamper 27, as before), and played on the real page at phone size through page 5, pausing inside a lesson, King Claw's circle with reduced motion. **Not checked:** a real thumb; the crab, urchin, puffer and mug lessons on screen (rules only).
