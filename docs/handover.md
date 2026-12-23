@@ -10,8 +10,8 @@
 
 ## Real sound effects (2026-12-23)
 - 43 sounds in `assets/sfx` (260 KB) replace the synth: 31 from CC0 recordings, 12 generated with Stable Audio 3 small SFX. Player in `js/audio.js`; make or redo one with `dev/sfx.mjs`.
-- Checked: all load, start at once and play; the pencil goes silent when the pen stops. **Not checked: how they sound.** The defaults were chosen by measurement only.
-- The owner picks by ear on the dev server's page `/.claude/sfx/` (local only) and pastes the result, like `slash B, boom A`. Then copy `.claude/sfx/<name>-<letter>.mp3` over `assets/sfx/<name>.mp3` and fix its line in `CREDITS.md`. If `draw` becomes C, `loopEnd` in `js/audio.js` must be .49.
+- The owner accepted the default picks on 2026-12-23. Other candidates are on the dev server's page `/.claude/sfx/` (local only): to swap one, copy `.claude/sfx/<name>-<letter>.mp3` over `assets/sfx/<name>.mp3` and fix its line in `CREDITS.md`. If `draw` becomes C, `loopEnd` in `js/audio.js` must be .49.
+- Checked: all load, start at once and play; the pencil goes silent when the pen stops. **Not checked:** effects against music on a phone speaker.
 
 ## Attacks you can read, real boss fights (2026-12-23)
 Owner's review: creatures did not fight back, attacks were unreadable, bosses just sat there, Cast and stamps had no point, waiting for ink was dull, Share sent the wrong picture.
@@ -47,8 +47,7 @@ Owner's review: creatures did not fight back, attacks were unreadable, bosses ju
 
 ## Next
 1. Play a full run on a real phone. Nobody has yet; only emulated sizes were tested. Watch: the tap timing (`CFG.parry`), boss warnings (`CFG.tell`), drawing with a thumb, music against effects on the phone speaker, the Share button.
-2. The owner's sound picks (above).
-3. Pick from `docs/proposal.md`.
+2. Pick from `docs/proposal.md`.
 
 ## Open decisions
 - YuE2 is CC BY-NC: replace the music before selling the game.
