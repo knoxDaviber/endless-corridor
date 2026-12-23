@@ -20,7 +20,7 @@ export function genWave(w,seed=0){
  // returns the cells used, 0 if it does not fit. Fish always come as a left-right pair.
  const spawn=(kind,room)=>{const cw=kind=='fish'?2:WIDE[kind]||1;if(cw>room)return 0;const list=spots(cw,1);if(!list.length)return 0;const[c,r]=place(list);
   if(kind=='fish'){const a=add(kind,c,r),b=add(kind,c+1,r);a.pair=b.id;b.pair=a.id;a.face=1;b.face=-1;b.t=a.t}else add(kind,c,r,cw);return cw};
- if(boss){add(BOSSES[(w/5-1)%BOSSES.length],Math.floor((n-2)/2),Math.floor(R()*(n-1)),2,2);
+ if(boss){add(BOSSES[(w/5-1)%BOSSES.length],(n-2)/2,Math.floor(R()*(n-1)),2,2);
   if(w>=10&&R()<.6)spawn('fish',cap-4);
  }else{let money=1.1+1.05*w,used=0;const count={},max=1+Math.floor(w/11);
   const cost=k=>KINDS[k].cost*(k=='fish'?2:1),buy=k=>{const u=spawn(k,cap-used);if(u){used+=u;money-=cost(k);count[k]=(count[k]||0)+1}return u};

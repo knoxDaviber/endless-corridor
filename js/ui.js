@@ -258,7 +258,7 @@ const around=e=>e&&[ring(e.x,e.y,cell()*Math.max(e.w,e.h)*.62)];
 const cross=e=>e&&[across(e,.42),across(e,-.42)];
 const vee=e=>{if(!e)return;const c=cell(),y=e.y+c*(e.y+c*1.1<1?.8:-.8);
  return[[[clip(e.x-c*.45),clip(y-c*.25)],[clip(e.x),clip(y+c*.25)],[clip(e.x+c*.45),clip(y-c*.25)]]]};
-const emptySpot=()=>{const n=G.page.n;for(let r=n-1;r>=0;r--)for(let c=0;c<n;c++)if(!alive().some(e=>c>=e.c&&c<e.c+e.w&&r>=e.r&&r<e.r+e.h))return[ring((c+.5)/n,(r+.5)/n,.34/n)];return[ring(.5,.85,.1)]};
+const emptySpot=()=>{const n=G.page.n;for(let r=n-1;r>=0;r--)for(let c=0;c<n;c++)if(!alive().some(e=>c+1>e.c&&c<e.c+e.w&&r>=e.r&&r<e.r+e.h))return[ring((c+.5)/n,(r+.5)/n,.34/n)];return[ring(.5,.85,.1)]};
 const pairLine=()=>{const a=find('fish');if(!a)return;const b=alive().find(e=>e.id==a.pair)||a,[l,r]=a.x<b.x?[a,b]:[b,a],c=cell();return[line(l.x-c*.55,l.y+c*.12,r.x+c*.55,r.y-c*.12)]};
 const one=k=>()=>{const e=find(k);return e&&[across(e)]},ringOn=k=>()=>around(find(k));
 // k, words (10 at most), when it applies, what to draw, when it is done

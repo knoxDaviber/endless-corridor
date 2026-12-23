@@ -18,7 +18,7 @@ const cv=document.getElementById('c'),x=cv.getContext('2d');
 UI.initUI();initInput(cv);
 
 function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;if(V.W==r.width&&V.H==r.height)return;
- V.dpr=d;V.W=r.width;V.H=r.height;cv.width=r.width*d;cv.height=r.height*d;V.S=Math.min(V.W-12,V.H*(V.W<700?.7:.66),760);V.bx=(V.W-V.S)/2;V.by=V.H-V.S-Math.max(8,V.S*.03)} // same sizing as render.js
+ V.dpr=d;V.W=r.width;V.H=r.height;cv.width=r.width*d;cv.height=r.height*d;V.S=Math.min(V.W-24,V.H*(V.W<700?.7:.66),760);V.bx=(V.W-V.S)/2;V.by=V.H-V.S-Math.max(18,V.S*.05)} // same sizing as render.js
 const line=(st,col,w,dash=[])=>{x.strokeStyle=col;x.lineWidth=w;x.lineCap=x.lineJoin='round';x.setLineDash(dash);
  for(const s of st){x.beginPath();s.forEach((p,i)=>x[i?'lineTo':'moveTo'](V.bx+p[0]*V.S,V.by+p[1]*V.S));x.stroke()}x.setLineDash([])};
 function draw(now){ // a stand-in for render.js, just enough to judge the HUD against
