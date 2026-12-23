@@ -29,5 +29,4 @@
 2. Real sound effects.
 
 ## Open decisions
-- Old public history: rewrite it (needs a force push) or leave it.
 - YuE2 is CC BY-NC: replace the music before selling the game.
