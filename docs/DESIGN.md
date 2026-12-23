@@ -2,7 +2,7 @@
 
 A sketchbook full of doodles has come alive. Pages come down a corridor at you, and **anything you draw is a spell**. Cute, bright, funny. The monsters grew out of the owner's sketchbook ideas, redesigned as finished paper-cutout characters, with new ones added in the same family.
 
-Plain ES modules, Canvas 2D, no build step, no dependencies, no network requests, no downloads. Phone first (390x844), desktop too.
+Plain ES modules, Canvas 2D, no build step, no dependencies, nothing loaded from other sites. Phone first (390x844), desktop too.
 
 ## Look (art bible)
 Reference images (local only, never commit): `.claude/ref/doodles.jpg` (the drawings), `.claude/ref/look-box.jpg` and `.claude/ref/look-ingame.jpg` (Scribblenauts, for *style* only; never copy its characters, logo or UI pieces).
@@ -64,7 +64,7 @@ Exports below are fixed: same names, same arguments. Add more if you need them.
 | `js/main.js` | The loop, and the glue from bus events to fx, damage numbers and `sfx` |
 | `js/ui.js` | `initUI()`, `ui(dt)` once a frame (HUD), listens to `toast`, `wave`, `pick`, `over`, `found`, `hurt` on the bus |
 | `js/input.js` | `initInput(cv)`: drawing with ink cost, idle timer, keys |
-| `js/audio.js` | `sfx.anyName()` is always safe to call; unknown names play a placeholder blip |
+| `js/audio.js` | `sfx.anyName()` is always safe to call; unknown names play a placeholder blip. Also plays the music: `assets/music/<title, boss or paper key>.mp3`, chosen from `G`, one loaded at a time. New track: cut it with `dev/loop.mjs` and put the length it prints in `LOOPS` |
 
 ## Notes from round 1 (read before using these modules)
 - Per frame: `update(dt)` (also runs the spells), `updateFx(dt)`, then draw page, `drawFxUnder(ctx,V)`, monsters, blots, the ink being drawn, `drawFx(ctx,V)`. `clearFx()` on a new page or run.

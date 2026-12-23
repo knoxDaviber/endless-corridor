@@ -11,4 +11,6 @@ Deploy: `.github/workflows/pages.yml` publishes to GitHub Pages.
 - `dev/`: test pages (`ui.html`, `world.html`, `monsters.html`, `spells.html`, `lettering.html`) and checks.
 - `docs/DESIGN.md`: look, rules, state and what each file exports.
 
+Music: written with [ACE Music](https://acemusic.ai) V1 Flash and performed by [YuE2](https://huggingface.co/m-a-p/YuE2-3B), both AI models run locally. YuE2 is licensed CC BY-NC 4.0, so treat the music as non-commercial.
+
 Checks: `node dev/grammar.test.mjs` and `node dev/sim.mjs` (bots play full runs).

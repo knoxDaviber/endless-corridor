@@ -1,6 +1,7 @@
 import {G,settings} from './state.js';
 const A={ac:null,m:null};
-export function audioInit(){if(!A.ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;A.ac=new C();A.m=A.ac.createGain();A.m.gain.value=.5;A.m.connect(A.ac.destination);setInterval(music,500)}if(A.ac.resume)A.ac.resume()}
+export function audioInit(){if(!A.ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;A.ac=new C();A.m=A.ac.createGain();A.m.gain.value=.5;A.m.connect(A.ac.destination);setInterval(music,300);music();
+ document.addEventListener('visibilitychange',()=>document.hidden?A.ac.suspend():A.ac.resume())}if(A.ac.resume)A.ac.resume()}
 const ok=()=>settings.sound&&A.ac;
 function tone(f,d,type,v,sl){if(!ok())return;const a=A.ac,t=a.currentTime,o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(sl)o.frequency.exponentialRampToValueAtTime(Math.max(20,sl),t+d);g.gain.setValueAtTime(v||.2,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(A.m);o.start(t);o.stop(t+d)}
 function noise(d,v,fr){if(!ok())return;const a=A.ac,n=Math.floor(a.sampleRate*d),b=a.createBuffer(1,n,a.sampleRate),x=b.getChannelData(0);for(let i=0;i<n;i++)x[i]=(Math.random()*2-1)*(1-i/n);const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=fr||1200;g.gain.value=v||.3;s.connect(f);f.connect(g);g.connect(A.m);s.start()}
@@ -12,4 +13,19 @@ const named={cast:()=>{tone(300,.25,'sawtooth',.15,900);noise(.15,.15,3000)},per
 Object.assign(named,{slash:named.cast,boom:()=>{noise(.45,.4,500);tone(70,.4,'sine',.35,30)},trap:named.frost,spark:named.bolt,master:named.sun,turn:()=>{noise(.5,.25,3500);setTimeout(()=>noise(.25,.2,1800),320)},slap:()=>noise(.12,.35,900),found:named.learn,pick:named.learn,stamp:()=>{noise(.08,.35,700);tone(180,.12,'square',.1)},over:()=>[392,330,262].forEach((f,i)=>setTimeout(()=>tone(f,.3,'triangle',.16),i*160))});
 // Placeholder sounds: any unknown name plays a short blip until real recordings exist.
 export const sfx=new Proxy(named,{get:(o,k)=>o[k]||(()=>tone(440+(String(k).length*37)%300,.08,'triangle',.1))});
-let mi=0;function music(){if(!settings.music||G.state!='play')return;const sc=[110,131,147,165,196,165,147,131];tone(sc[mi++%8],.45,'triangle',.07);if(mi%4==0)tone(55,.9,'sine',.1)}
+// Music: one loop per place, on its own gain so the Sound switch leaves it alone. Numbers are loop lengths in seconds.
+// Files come from dev/loop.mjs, which repeats PRE seconds of the loop on both sides, so mp3 padding cannot make a gap.
+const LOOPS={title:47.8089,notebook:37.1506,graph:39.78546,kraft:49.91583,night:40.43208,boss:37.98213},PRE=.5,LOUD=.25;
+let want='',playing=null; // {s: source, g: gain}
+async function music(){
+ const a=A.ac,t=a.currentTime,k=!settings.music?'':!G.page||G.state=='menu'||G.state=='over'?'title':G.page.boss?'boss':G.page.theme.k;
+ playing?.g.gain.setTargetAtTime(G.state=='pause'?LOUD*.4:LOUD,t,.25);
+ if(k==want)return;want=k;
+ if(playing){playing.g.gain.setTargetAtTime(0,t,.25);playing.s.stop(t+1.5);playing=null}
+ if(!k)return;
+ try{
+  const res=await fetch(new URL(`../assets/music/${k}.mp3`,import.meta.url));if(!res.ok)throw res.status;
+  const buffer=await a.decodeAudioData(await res.arrayBuffer());if(want!=k||playing)return; // moved on while it loaded
+  const s=a.createBufferSource(),g=a.createGain();Object.assign(s,{buffer,loop:true,loopStart:PRE/2,loopEnd:PRE/2+LOOPS[k]});
+  g.gain.value=0;s.connect(g);g.connect(a.destination);s.start(0,PRE/2);playing={s,g}
+ }catch(e){console.warn('music',k,e)}} // the game plays on without it
