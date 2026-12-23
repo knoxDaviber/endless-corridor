@@ -54,7 +54,7 @@ export function step(now,hold){
  numbers();
  if(!hold&&G.state!='pause')updateFx(dt);
  if(G.state!=state){state=G.state;if(state=='turn'){sfx.turn();landed=false}}
- if(state=='turn'&&!landed&&G.turn>=.82){landed=true;sfx.slap()}
+ if(state=='turn'&&!landed&&G.turn>=.82){landed=true;sfx.leaf()}
  draw(now,state=='pause'?0:dt);
  return dt}
 
