@@ -1,6 +1,6 @@
 # Handover
 
-**Status (2026-12-23):** round 1 judge fixes are all in and checked in the real game, on local branch `sketchbook-overhaul` (not pushed; `main` and the live game are unchanged). Spec and file contracts: `docs/DESIGN.md`.
+**Status (2026-12-23):** art fixes from both judge rounds are in and checked in the browser, on local branch `sketchbook-overhaul` (not pushed; `main` and the live game are unchanged). Spec and file contracts: `docs/DESIGN.md`.
 
 ## Done
 - 16 characters, drawing-is-a-spell grammar, 18 stickers, 4 bosses, 4 chapters with corridors, page turn, UI, tutorial, Doodlebook, own font, icons, logo, mascot. Sounds are placeholders.
@@ -15,10 +15,13 @@
 - `README.md` describes the new game.
 - Small leftovers: the crab's right claw scrap is slim, and shadows turn with the torn scraps.
 
+## Round 2 art judge (pass = 20/25)
+- Menus 20, pass. Corridor and page turn 19; its five fixes are now in, not scored again: fish stay inside the page, spell tag moved to the coils, fish pairs joined by a real string, boss name on a paper label, bigger sticker cards.
+- Monsters, lettering, idle, attack and death were fixed after round 1 but not judged again.
+
 ## Next
-1. Round 2 art judge (menus and world in one pass): result pending.
-2. Play a full run on a real phone. Nobody has yet; only emulated sizes were tested.
-3. Merge to `main`, which publishes the game (`.github/workflows/pages.yml` deploys on every push to `main`).
+1. Play a full run on a real phone. Nobody has yet; only emulated sizes were tested. Share is untested too.
+2. Merge to `main`, which publishes the game (`.github/workflows/pages.yml` deploys on every push to `main`).
 
 ## Open decisions
 - Commits already on the public repo carry a non-noreply email; removing it means rewriting history and a force push. This repo now commits with the noreply address.

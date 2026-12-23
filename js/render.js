@@ -70,12 +70,13 @@ function far(page,now,drop=0){
 const near=(a,b)=>a!==b&&a.c<=b.c+b.w&&b.c<=a.c+a.w&&a.r<=b.r+b.h&&b.r<=a.r+a.h;
 // a sagging string between fish pairs, dashes from a nurse to whoever she can patch up
 function strings(page){
- const{bx,by,S}=V,cell=S/page.n,night=page.theme.k=='night',P=e=>[bx+e.x*S,by+e.y*S];
+ const{bx,by,S}=V,cell=S/page.n,P=e=>[bx+e.x*S,by+e.y*S];
  ctx.setLineDash([5,5]);ctx.lineWidth=2;
  for(const a of page.es){if(a.dead)continue;
   const b=a.pair!=null&&page.es[a.pair];
-  if(b&&!b.dead&&a.id<b.id){const[x1,y1]=P(a),[x2,y2]=P(b);ctx.strokeStyle=night?'rgba(255,255,255,.7)':'rgba(51,35,26,.6)';
-   ctx.beginPath();ctx.moveTo(x1,y1+cell*.3);ctx.quadraticCurveTo((x1+x2)/2,Math.max(y1,y2)+cell*.62,x2,y2+cell*.3);ctx.stroke()}
+  if(b&&!b.dead&&a.id<b.id){const[x1,y1]=P(a),[x2,y2]=P(b);ctx.setLineDash([]);
+   ctx.beginPath();ctx.moveTo(x1,y1+cell*.3);ctx.quadraticCurveTo((x1+x2)/2,Math.max(y1,y2)+cell*.62,x2,y2+cell*.3);
+   for(const[col,w]of[[PAL.ink,4.5],[PAL.cream,2]]){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.stroke()}ctx.setLineDash([5,5]);ctx.lineWidth=2}
   if(a.kind=='nurse')for(const o of page.es)if(!o.dead&&o.hp<o.max&&near(a,o)){const[x1,y1]=P(a),[x2,y2]=P(o),mx=(x1+x2)/2,my=(y1+y2)/2,r=cell*.07;
    ctx.strokeStyle=PAL.greenD;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);
    cut(ctx,[[-1,-3],[1,-3],[1,-1],[3,-1],[3,1],[1,1],[1,3],[-1,3],[-1,1],[-3,1],[-3,-1],[-1,-1]].map(([u,v])=>[mx+u*r/2,my+v*r/2]),PAL.green,1.4,0,2.5);ctx.setLineDash([5,5])}}
@@ -140,8 +141,8 @@ function hint(th){
  if(drawing)pencil(x,y,Math.max(30,S*.095));
  const key=st.length+':'+st.reduce((n,s)=>n+s.length,0)+':'+G.wave;if(said[0]!==key)said=[key,preview(st)];
  if(!said[1])return;
- // a paper tag on whichever page edge is farther from the pen, so it never sits on a face
- const size=Math.max(14,S*.042),w=penWidth(said[1],size)+22,h=size*1.55,tx=bx+S/2,ty=tip[1]>.5?by-margins(S).top*.55:Math.min(V.H-h/2-2,by+S+6);
+ // a paper tag on the coils: clear of bottom-row hp and of the drawing hand
+ const size=Math.max(14,S*.042),w=penWidth(said[1],size)+22,h=size*1.55,tx=bx+S/2,ty=by-margins(S).top*.55;
  cut(ctx,box(tx-w/2,ty-h/2,w,h),PAL.white,2,SHADE);
  penText(ctx,said[1],tx,ty,size,{fill:darkPaper(th)?PAL.ink:th.pen,align:'center'})}
 

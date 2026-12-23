@@ -59,9 +59,9 @@ h1,h2,h3{font-weight:700}
 #stk li{position:relative;width:38px;height:38px;border-radius:50%;background:var(--c);border:2.5px solid var(--ink);box-shadow:0 0 0 2.5px var(--white),2px 4px 0 2.5px var(--t-shadow);display:grid;place-items:center}
 #stk li b{position:absolute;right:-8px;bottom:-7px;min-width:19px;height:19px;border-radius:10px;background:var(--white);border:2px solid var(--ink);font-size:12px;line-height:15px;text-align:center}
 #stk li.new{animation:slap .45s}
-#boss{position:absolute;left:50%;translate:-50% 0;top:9px;width:min(76%,340px);z-index:3;display:flex;flex-direction:column;align-items:center;gap:1px;pointer-events:none}
+#boss{position:absolute;left:50%;translate:-50% 0;top:14px;width:min(76%,340px);z-index:3;display:flex;flex-direction:column;align-items:center;gap:1px;pointer-events:none}
 #boss:not([hidden]){animation:slap .6s}
-#bossn{font-size:18px;line-height:1;white-space:nowrap;text-shadow:1.5px 0 0 var(--white),-1.5px 0 0 var(--white),0 1.5px 0 var(--white),0 -1.5px 0 var(--white)}
+#bossn{font-size:18px;line-height:1;white-space:nowrap;padding:1px 10px;background:var(--white);border:2.5px solid var(--ink);border-radius:4px}
 .hpbar{width:100%;height:15px;background:var(--white);border:3px solid var(--ink);border-radius:9px 6px 10px 7px;overflow:hidden;box-shadow:0 0 0 3px var(--white),2px 4px 0 3px var(--t-shadow)}
 .hpbar i{display:block;height:100%;width:100%;background:var(--red);box-shadow:inset 0 -3px 0 var(--redD);transition:width .2s}
 
@@ -108,10 +108,10 @@ h1,h2,h3{font-weight:700}
  padding:7px 16px;font-size:17px;text-align:center;background:var(--white);border:3px solid var(--ink);border-radius:8px 14px 9px 15px;box-shadow:3px 6px 0 var(--t-shadow);pointer-events:none;scale:0;rotate:-1.2deg;transition:scale .22s cubic-bezier(.3,1.7,.5,1)}
 #toast.show{scale:1}
 #toast.big{background:var(--yellow);font-size:21px}
-#boss:not([hidden])~#nib{top:46px}
-#boss:not([hidden])~#toast{top:50px}
+#boss:not([hidden])~#nib{top:56px}
+#boss:not([hidden])~#toast{top:60px}
 #nib:not([hidden])~#toast{top:108px}
-#boss:not([hidden])~#nib:not([hidden])~#toast{top:150px}
+#boss:not([hidden])~#nib:not([hidden])~#toast{top:160px}
 
 /* ---------- screens ---------- */
 #ov{position:fixed;inset:0;z-index:10;overflow:hidden auto;scrollbar-width:none;display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;
@@ -153,13 +153,15 @@ h1,h2,h3{font-weight:700}
 .parade{width:100%;height:clamp(84px,17vh,160px)}
 
 /* sticker pick */
+#ov.s-pick{background:var(--scrawls),var(--t-desk)}
 .cards{width:min(100% - 40px,430px);display:flex;flex-direction:column;gap:22px}
-.card{justify-content:flex-start;gap:16px;text-align:left;padding:12px 12px 14px;min-height:112px;animation:slap .45s both cubic-bezier(.2,1.5,.4,1);animation-delay:calc(var(--i)*.09s)}
+.card{justify-content:flex-start;gap:16px;text-align:left;padding:12px 12px 14px;min-height:148px;animation:slap .45s both cubic-bezier(.2,1.5,.4,1);animation-delay:calc(var(--i)*.09s)}
 .card:nth-child(1){--r:-1.2deg}.card:nth-child(2){--r:.9deg}.card:nth-child(3){--r:-.6deg}
-.disc{flex:none;width:106px;height:106px;border-radius:50%;background:var(--t);border:3px solid var(--ink);box-shadow:0 0 0 4px var(--white),3px 6px 0 4px var(--t-shadow);display:grid;place-items:center}
+.disc{flex:none;width:124px;height:124px;border-radius:50%;background:var(--t);border:3px solid var(--ink);box-shadow:0 0 0 4px var(--white),3px 6px 0 4px var(--t-shadow);display:grid;place-items:center}
 .card .txt{display:flex;flex-direction:column;gap:4px;min-width:0}
-.card .txt>b{font-size:22px;line-height:1}
-.card .txt>span{font-size:16px}
+.card .disc svg{width:104px;height:104px}
+.card .txt>b{font-size:26px;line-height:1}
+.card .txt>span{font-size:18px}
 .pips{display:flex;gap:5px}
 .pips i{width:20px;height:11px;border:2.5px solid var(--ink);border-radius:6px 4px 6px 4px;background:var(--white)}
 .pips i.on{background:var(--ink)}
@@ -275,14 +277,14 @@ h1,h2,h3{font-weight:700}
  #top{gap:4px;padding-top:9px}
  #nib{top:2px;gap:10px}#nibc{width:62px;height:76px}
  .bubble{padding:2px 4px 2px 12px}.bubble p{font-size:16px;min-width:110px}
- #boss:not([hidden])~#nib{top:42px}
+ #boss:not([hidden])~#nib{top:52px}
  #bar{gap:11px;padding:4px 16px 12px}
  #bar{gap:14px}#ink,.barrel{height:28px}.nibtip{width:30px;height:28px}.cap{height:34px}
  #cast{height:62px}#clear,.stamp{height:60px}
  .menu{gap:14px}.menu .huge{min-height:76px;font-size:36px}.perch{margin-top:58px}.logo{width:min(92vw,440px,40vh)}.menu .sky{min-height:58px}.duo .btn{min-height:60px}
  .note{margin-top:14px}#ov.s-title{--scrawls:none}
  .nibhome{width:80px;height:70px;right:-6px}
- .card{min-height:100px;padding:9px 10px 11px}.disc{width:96px;height:96px}.card .disc svg{width:80px;height:80px}.cards{gap:17px}
+ .card{min-height:100px;padding:9px 10px 11px}.disc{width:96px;height:96px}.card .disc svg{width:80px;height:80px}.card .txt>b{font-size:22px}.card .txt>span{font-size:16px}.cards{gap:17px}
  .sheet{gap:12px;padding:18px 16px}
  .s-over{gap:8px!important}.hero canvas{height:80px;width:84px}.shot canvas{width:120px;height:66px}.stats{gap:10px 14px}.stats .total b{font-size:38px}.s-over .sheet{gap:9px;padding:14px 16px}
 }

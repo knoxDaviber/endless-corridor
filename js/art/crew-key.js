@@ -10,14 +10,14 @@ const FISH=FC.map(([a,b,c,d])=>({skin:a,
  fin:part([[-.02,-.05],[.13,-.03],[.19,.05],[.1,.12],[-.02,.07]],{fill:c,dark:d,w:.03,marks:[{pts:[[.06,.02],[.12,.04]],w:.018}]})}));
 function fish(e,now,o){const v=FISH[e.id%3],f=e.face||-1,mad=e.angry?1:0,w=e.wind||0,sw=wave(now,mad?375:620,e.id),lk=o.look||[0,0],hurt=e.hurt;
  return{sx:-f,parts:[
-  {p:v.tail,x:.34,y:-.02,r:e.hit?-.5:sw*.28},
-  {p:v.brow,x:0,y:e.hit?.03:-w*.05,r:e.hit?.15:sw*.06-w*.12},
-  {p:v.body,draw:c=>{
+  {p:v.tail,x:.23,y:-.02,r:e.hit?-.5:sw*.28},
+  {p:v.brow,x:-.05,y:e.hit?.03:-w*.05,r:e.hit?.15:sw*.06-w*.12},
+  {p:v.body,x:-.05,draw:c=>{
    eye(c,.05,.06,.165,{look:[-lk[0]*f,lk[1]],brow:-.62,lid:.24+.1*mad-.12*w,iris:mad?PAL.orange:PAL.red,skin:v.skin,mood:hurt?'x':e.blink?'closed':0,pr:.46});
    if(w>.15||e.hit){const j=e.hit?.17:.06+.06*w; // jaw drop: a wide wedge, so it never reads as a ball on the nose
     maw(c,[[-.47,.17,1],[-.33,.13],[-.15,.2,1],[-.2,.27+j*.7],[-.36,.27+j]],[[[-.43,.14],[-.38,.25],[-.34,.13]],[[-.33,.12],[-.29,.24],[-.24,.15]],[[-.36,.29+j],[-.32,.2+j],[-.28,.28+j]]])}
    else{ink(c,[[-.42,.245],[-.32,.215],[-.21,.25]],.028);ink(c,[[-.34,.22,1],[-.325,.27,1],[-.3,.217,1]],.02)}}},
-  {p:v.fin,x:.13,y:.24,r:.25+sw*.35}]}}
+  {p:v.fin,x:.08,y:.24,r:.25+sw*.35}]}}
 /* ---- Big Claw: a small smug crab that only ever trained one arm. ---- */
 const R={fill:PAL.red,dark:PAL.redD},O={fill:PAL.orange,dark:PAL.orangeD};
 const jaw=[[.03,.1],[-.13,.08],[-.265,-.02],[-.3,-.17],[-.235,-.31],[-.1,-.4,1],[-.115,-.29],[-.14,-.2,1],[-.085,-.19],[-.1,-.1,1],[-.04,-.08],[.03,-.05]];
