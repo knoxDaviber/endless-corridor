@@ -20,7 +20,7 @@
 - Monsters, lettering, idle, attack and death were fixed after round 1 but not judged again.
 
 ## Music (2026-12-23)
-- Six loops in `assets/music` (title, four papers, boss; 3 MB, one loaded at a time), written by ACE Music V1 Flash and performed by YuE2 on the main PC. Joins sit on whole bars. Not yet judged by ear.
+- Six loops in `assets/music` (title, four papers, boss; 3 MB, one loaded at a time), written by ACE Music V1 Flash and performed by YuE2 on the main PC. Joins sit on whole bars. Owner approved all six on 2026-12-23.
 - Remake one: render about 64 s with `ace-yue2.py` on the PC, cut it with `node dev/loop.mjs in.flac assets/music/<name>.mp3 [min] [max]`, put the printed length in `LOOPS` (`js/audio.js`). Music volume is `LOUD` in the same file.
 - The Music switch now works with Sound off; music dips on pause and stops when the tab is hidden.
 
