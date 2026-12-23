@@ -11,7 +11,7 @@ export function genWave(w,seed=0){
  const spots=(cw,ch)=>{const o=[];for(let r=0;r+ch<=n;r++)for(let c=0;c+cw<=n;c++){let ok=1;for(let i=0;i<cw;i++)for(let j=0;j<ch;j++)if(occ.has((r+j)*n+c+i))ok=0;if(ok)o.push([c,r])}return o};
  // later pages spread monsters out, so one stroke catches fewer of them
  const place=list=>{if(es.length&&R()<spread){const far=([c,r])=>Math.min(...es.map(e=>Math.hypot(e.c-c,e.r-r))),m=Math.max(...list.map(far));return pick(list.filter(p=>far(p)==m))}return pick(list)};
- const add=(kind,c,r,cw=1,ch=1)=>{const K=KINDS[kind],hp=Math.round(K.boss?K.hp*(1+.05*(w-5)):K.hp*tough),T=Math.round(K.T*1000*speed),
+ const add=(kind,c,r,cw=1,ch=1)=>{const K=KINDS[kind],hp=w<3?1:Math.round(K.boss?K.hp*(1+.05*(w-5)):K.hp*tough),T=Math.round(K.T*1000*speed),
    e={id:es.length,kind,c,r,w:cw,h:ch,x:(c+cw/2)/n,y:(r+ch/2)/n,hp,max:hp,T,t:Math.round(T*(w<3?.9+.4*R():.55+.45*R())),wind:0,trap:0,wet:0,burn:0,
     bubble:kind=='ghost',guard:GUARDS.includes(kind),open:kind=='boss_eyes'&&R()<.5?1:0,puff:0,hide:kind=='mug',heal:0,angry:false,face:R()<.5?-1:1,fl:0,atk:0,dead:false,dt:0};
   if(kind=='boss_chomp')e.fists=[0,0].map(()=>Math.round(hp*.25));

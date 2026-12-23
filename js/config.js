@@ -7,7 +7,7 @@ export const CFG={
  cap:{corners:6,cross:4,loops:3,beams:3},        // features counted per cast
  burstR:.17,sparkHop:.34,trap:2600,trapBoss:900,wet:3000,burn:.5,maxShield:1,
  stampCd:8000,stampCost:.6,stickerEvery:2};
-export const gridOf=w=>w<5?3:w<10?4:w<20?5:6;
+export const gridOf=w=>w<6?3:w<11||w%5==0?4:w<21?5:6; // boss pages stay small so bosses look huge
 // cost = wave budget, T = seconds between attacks, from = first wave it appears
 export const KINDS={
  fish:{n:'Evil-Eye Fish',hp:2,T:9.5,cost:.8,from:1,d:'They swim in pairs so they look like evil eyes. Pop both at once, or the one left behind gets furious.'},

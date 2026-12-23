@@ -14,7 +14,7 @@ function numbers(){
  const k=Math.max(.9,Math.min(1.4,V.S/400));
  for(const[e,h]of hits){const x=e.x+(Math.random()-.5)*.07,y=e.y-.06;
   if(!(h.a>0)){float(x,y,e.kind=='mug'||e.kind=='crab'?'TINK':'BLOCK',PAL.sky,17*k);sfx.block();continue}
-  const n=String(Math.max(.1,Math.round(h.a*10)/10));
+  const n=String(Math.max(1,Math.round(h.a*10))); // shown x10: whole numbers read better
   if(h.crit){critStar(x,y);float(x,y,n,PAL.red,29*k);sfx.crit()}else float(x,y,n,PAL.yellow,19*k)}
  hits.clear()}
 
