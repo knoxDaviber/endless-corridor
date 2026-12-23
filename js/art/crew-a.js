@@ -279,4 +279,6 @@ function boss_chomp(e,now,o){const m=mood(e),w=e.wind,lk=o.look,sw=wave(now,m=='
  if(worry||m=='trap')P.push({p:DROP,x:.5,y:-.42,sx:1.6,r:.35});
  return{parts:P,tint:m=='mad'?[PAL.orange,.2]:0}}
 
+// pieces js/art/moves.js blows up when they strike
+export const PROPS={claw:[K.thumb,K.palm,K.plaster],fist:[H.fist,H.thumb,H.cuff]};
 export const CREW_A={ghost,jelly,basher,boss_eyes,boss_claw,boss_chomp};

@@ -2,7 +2,7 @@
 import {G,V,maxInk} from './state.js';
 import {CFG} from './config.js';
 import {emit} from './bus.js';
-import {cast} from './combat.js';
+import {cast,parry} from './combat.js';
 import {dist,lerp,plen} from './util.js';
 import {audioInit,sfx} from './audio.js';
 import {togglePause,pressStamp,toast} from './ui.js';
@@ -10,11 +10,11 @@ import {togglePause,pressStamp,toast} from './ui.js';
 const $=s=>document.querySelector(s);
 const kick=(el,c)=>{el.classList.remove(c);void el.offsetWidth;el.classList.add(c)};
 const cost=s=>Math.max(CFG.ink.min,plen(s));
-let len=0; // length of the stroke under the pen; G.spent = ink this drawing has used
+let len=0,downAt=0; // length of the stroke under the pen; G.spent = ink this drawing has used
 
 function pressCast(){
  if(G.state!='play')return;const b=$('#cast');
- if(G.strokes.some(s=>s.length>1)){cast();kick(b,'pop')}else{kick(b,'dud');toast('Draw something first')}
+ if(G.strokes.some(s=>s.length>1)){cast(true);kick(b,'pop')}else{kick(b,'dud');toast('Draw something first')}
 }
 function clearDrawing(){
  if(G.state!='play')return;if(!G.strokes.length)return kick($('#clear'),'dud');
@@ -35,17 +35,20 @@ export function initInput(cv){
  }
  function lift(e){
   if(e.pointerId!==G.aid)return;G.aid=null;
-  if(G.cur?.length<2){const s=G.cur;G.strokes=G.strokes.filter(v=>v!==s);G.ink=Math.min(maxInk(),G.ink+CFG.ink.min);G.spent-=CFG.ink.min} // a tap is free
+  // a finger never lands quite still: a very short touch is a tap too
+  const tap=G.cur&&(G.cur.length<2||(len<.03&&performance.now()-downAt<220));
+  if(tap){parry(...G.cur[0]);const s=G.cur;G.strokes=G.strokes.filter(v=>v!==s);G.ink=Math.min(maxInk(),G.ink+CFG.ink.min);G.spent-=CFG.ink.min} // a tap is free
   G.cur=null;if(G.strokes.length&&G.state=='play')G.idle=CFG.idle;
  }
  cv.addEventListener('pointerdown',e=>{
   if(G.state!='play'||G.aid!=null||e.button>0)return;
   const p=at(e),slack=14/V.S;
   if(p.some(v=>v<-slack||v>1+slack))return; // touches that start off the page are ignored
-  if(G.ink<CFG.ink.min)return emit('dry');
+  if(!G.strokes.length&&parry(...p,false)=='hit'){e.preventDefault();return} // on the press itself: timing should feel exact
+  if(G.ink<CFG.ink.min)return parry(...p)||emit('dry');
   e.preventDefault();
   if(!G.strokes.length)G.spent=0;
-  G.ink-=CFG.ink.min;G.spent+=CFG.ink.min;len=0;
+  G.ink-=CFG.ink.min;G.spent+=CFG.ink.min;len=0;downAt=performance.now();
   G.aid=e.pointerId;G.idle=null;G.cur=[onPage(p)];G.strokes.push(G.cur);
   cv.setPointerCapture?.(e.pointerId);
  });

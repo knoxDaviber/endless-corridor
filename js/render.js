@@ -1,12 +1,13 @@
 // Puts the picture together: corridor, next page at the far end, the page and what is on it,
 // the page turn and the hurt edges. Still art comes from art/paper.js and is painted once.
 import {G,V,settings} from './state.js';
-import {CFG} from './config.js';
+import {CFG,ROAM} from './config.js';
 import {PAL,THEMES} from './art/palette.js';
 import {trace} from './art/puppet.js';
 import {drawMonster,drawStatus} from './art/monsters.js';
 import {drawFx,drawFxUnder} from './art/fx.js';
-import {penText,penWidth} from './art/letters.js';
+import {drawTells,drawTargets,drawStrikes} from './art/moves.js';
+import {penText,penWidth,drawLogo} from './art/letters.js';
 import {preview} from './spells.js';
 import {genWave,rng} from './waves.js';
 import {TAU,lerp,clamp,seg,ease,spring,cut,line,fill,box,oval,star,canvas,margins,pageArt,padArt,coilArt,folded,wad,drawWad,camera,corridor,grain,SCENES} from './art/paper.js';
@@ -47,9 +48,17 @@ const coils=()=>get('coils',()=>coilArt(V.S,V.dpr));
 
 // o.flat: still pictures for previews. o.lift(e): cells to raise a monster by, for the landing hop.
 // Pips and "!" go on in a second pass, so no body hides a neighbour's.
+// how each boss crosses the page (ROAM): he shuffles, he jumps, she dives into her puddle, they squabble over the way
+function gait(c,e,cell){
+ const k=1-e.mv/ROAM[e.kind].ms,s=Math.sin(Math.PI*k),d=Math.sign((e.c+e.w/2)/G.page.n-e.from[0])||1,foot=cell*.9;
+ if(e.kind=='boss_spill'){c.translate(0,foot);c.scale(1+.35*s,1-.93*s);c.translate(0,-foot)}
+ else if(settings.calm)return;
+ else if(e.kind=='boss_claw'){c.translate(0,-Math.abs(Math.sin(k*Math.PI*5))*cell*.12);c.rotate(d*.09)}
+ else if(e.kind=='boss_chomp'){c.translate(0,foot-s*cell*.6);c.scale(1-.1*s,1+.12*s);c.translate(0,-foot)}
+ else c.rotate(d*Math.sin(k*TAU)*.14)}
 function monsters(c,page,now,bx,by,S,{lift,...o}={}){
  const cell=S/page.n,list=page.es.filter(e=>!(e.dead&&e.dt>650)).sort((a,b)=>a.y-b.y),
-  at=(e,f)=>{c.save();c.translate(bx+e.x*S,by+e.y*S-(lift?lift(e)*cell:0));f();c.restore()};
+  at=(e,f)=>{c.save();c.translate(bx+e.x*S,by+e.y*S-(lift?lift(e)*cell:0));if(e.mv>0)gait(c,e,cell);f();c.restore()};
  for(const e of list){const dx=(G.look?.[0]??.5)-e.x,dy=(G.look?.[1]??1)-e.y,l=Math.hypot(dx,dy)||1;
   at(e,()=>drawMonster(c,e,cell,now,{theme:page.theme,look:[dx/l,dy/l],bare:true,...o}))}
  if(!o.flat)for(const e of list)at(e,()=>drawStatus(c,e,cell,now,{theme:page.theme,...o}))}
@@ -159,6 +168,16 @@ function guide(now,th){
  for(const[a,b,l]of parts){if(d<=l||l===parts.at(-1)[2]){const k=clamp(d/(l||1));pencil(lerp(a[0],b[0],k),lerp(a[1],b[1],k),Math.max(30,S*.095));break}d-=l}}
 
 /* ---------- feedback ---------- */
+// a boss says something: a paper bubble over its head
+let bark=null;
+export function speak(e,str){bark={e,str,t:0}}
+function bubble(dt){
+ if(!bark||!G.page.es.includes(bark.e)||(bark.t+=dt)>2000){bark=null;return}
+ const{e,str,t}=bark,{W,bx,by,S}=V,k=spring(seg(t,0,190))*(1-ease(seg(t,1840,2000))),size=Math.max(15,S*.048),w=penWidth(str,size)/2+size*.75,h=size*.95,
+  px=bx+e.x*S,x=clamp(px+S*.06,w+8,W-w-8),y=by+(e.y-e.h/2/G.page.n)*S-h*.7,tx=clamp(px-x,-w*.6,w*.6);
+ ctx.save();ctx.translate(x,y);ctx.scale(k,k);ctx.rotate(-.02);
+ cut(ctx,[[-w,-h*.6],[-w*.9,-h],[w*.92,-h*.95],[w,-h*.5],[w*.97,h*.65],[w*.88,h],[tx+size*.6,h],[tx-size*.1,h*1.75],[tx-size*.3,h],[-w*.9,h*.96],[-w*.98,h*.5]],PAL.white,2.5,SHADE);
+ penText(ctx,str,0,0,size,{fill:PAL.ink,align:'center'});ctx.restore()}
 export function critStar(x,y){stars.push({x,y,t:0});if(stars.length>8)stars.shift()}
 function critStars(dt){
  const{bx,by,S}=V;
@@ -289,10 +308,14 @@ function board(page,now,dt){
  drawFxUnder(ctx,V);
  strings(page);shield(dt);
  puffs(dt);
+ drawTells(ctx,V,page,now);
  monsters(ctx,page,now,bx,by,S);
  blots(ctx,bx,by,S,th);
+ bubble(dt);   // under the rings and thrown things: talk never hides an attack
  guide(now,th);
+ drawTargets(ctx,V,page,now,th.pen);
  brush(ctx,G.strokes||[],bx,by,S,th);
+ drawStrikes(ctx,V,page,now);
  critStars(dt);
  drawFx(ctx,V);
  hint(th);
@@ -310,13 +333,19 @@ export function draw(now,dt=16){
  ctx.restore();
  hurtEdges()}
 
-// A picture of the page as it ended, for sharing.
-export function snapshot(w=720){
- const page=G.page,th=page?.theme||THEMES[0],S=Math.round(w*.92),side=(w-S)/2,{top}=margins(S),by=Math.round(top+side),h=by+S+Math.round(side*1.3),
-  [pic,c]=canvas(w,h,1,true),put=a=>c.drawImage(a.c,side+a.x,by+a.y,a.w,a.h),sh=shadeOf(th);
+// A picture of the run, for sharing: the game's name, a page with the ink on it, how far it got and where to play.
+// shot {page,strokes}: the best doodle as it landed. Without one: the page as it ended.
+export function snapshot(w=720,shot){
+ const page=shot?.page||G.page,ink=shot?.strokes||(G.strokes?.length?G.strokes:G.last||[]),th=page?.theme||THEMES[0],
+  S=Math.round(w*.86),side=(w-S)/2,{top}=margins(S),logo=w*.72,by=Math.round(w*.05+logo*.44+top),h=Math.round(by+S+w*.27),
+  [pic,c]=canvas(w,h,1,true),put=a=>c.drawImage(a.c,side+a.x,by+a.y,a.w,a.h),sh=shadeOf(th),
+  tag=(str,y,size,fill)=>{const tw=penWidth(str,size)+size*1.2,th=size*1.6;cut(c,box((w-tw)/2,y-th/2,tw,th),fill,w*.004,SHADE);penText(c,str,w/2,y,size,{fill:PAL.ink,align:'center'})};
  c.fillStyle=th.desk;c.fillRect(0,0,w,h);grain(c,w,h);
  put(padArt(th,S,1,sh));
  if(page)put(pageArt(th,page.n,S,1,page.w,sh));
  put(coilArt(S,1));
- if(page){monsters(c,page,0,side,by,S,{flat:true,look:[0,1]});blots(c,side,by,S,th);brush(c,G.strokes?.length?G.strokes:G.last||[],side,by,S,th)}
+ if(page){monsters(c,page,0,side,by,S,{flat:true,look:[0,1]});if(!shot)blots(c,side,by,S,th);brush(c,ink,side,by,S,th)}
+ c.save();c.translate(w/2,w*.03+logo*.22);drawLogo(c,logo,0,th);c.restore();
+ tag(`Page ${G.wave} · ${Math.round(G.score).toLocaleString('en-US')} points`,by+S+w*.095,w*.058,PAL.yellow);
+ tag(location.protocol=='https:'?(location.host+location.pathname).replace(/(index\.html)?$/,'').replace(/\/$/,''):'Anything you draw is a spell!',by+S+w*.2,w*.034,PAL.white);
  return pic}

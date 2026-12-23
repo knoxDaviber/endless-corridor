@@ -1,10 +1,12 @@
 // The loop, and the glue from what the rules announce to what you see and hear.
-import {G,V} from './state.js';
+import {G,V,settings} from './state.js';
 import {on} from './bus.js';
 import {update} from './combat.js';
-import {updateFx,float,burst,clearFx} from './art/fx.js';
+import {fx,updateFx,float,burst,clearFx} from './art/fx.js';
 import {PAL} from './art/palette.js';
-import {draw,resize,cv,critStar} from './render.js';
+import {draw,resize,cv,critStar,speak} from './render.js';
+import {CFG,KINDS,VOICE} from './config.js';
+import {emit} from './bus.js';
 import {sfx,audioInit} from './audio.js';
 
 // one number per monster per frame: one drawing often lands on the same one several times
@@ -19,13 +21,30 @@ function numbers(){
  hits.clear()}
 
 on('kill',e=>{burst(e.x,e.y,12,[PAL.orange,PAL.pink,PAL.green,PAL.sky][e.id%4]);sfx.pop()});
-on('hurt',(e,blocked)=>blocked?sfx.block():sfx.hurt());
-on('cast',a=>sfx[a.master?'master':a.cross?.length?'boom':a.beams?.length?'beam':a.loops?.length?'trap':a.corners?.length?'spark':'slash']());
+const size=()=>Math.max(.9,Math.min(1.4,V.S/400)),isBoss=e=>!!KINDS[e.kind].boss;
+const talk=(e,k,odds=1)=>{if(isBoss(e)&&!e.dead&&Math.random()<odds){const l=VOICE[e.kind][k];speak(e,l[Math.floor(Math.random()*l.length)])}};
+const jolt=k=>{if(settings.shake&&!settings.calm)G.shk=Math.max(G.shk,k)};
+on('hurt',(e,blocked)=>{blocked?sfx.block():sfx.hurt();
+ if(!isBoss(e))fx('scratch',{x:e.x,y:e.y,r:Math.max(.13,.6/G.page.n)});
+ float(isBoss(e)?.5:Math.max(.14,Math.min(.86,e.x)),isBoss(e)?.5:Math.max(.08,e.y-.45/G.page.n),blocked?'SHIELDED!':'OUCH!',blocked?PAL.sky:PAL.red,27*size());
+ if(!blocked)talk(e,'hit')});
+// attacks: hear it start, see what stops it
+on('warn',e=>{if(!e.move)return sfx.warn();sfx[e.move.shots?'throw':'tell']();emit('toast',e.move.say)});
+on('strike',e=>{sfx[e.did]();if(e.move.stop)jolt(1)});
+on('stop',e=>{sfx.stop();jolt(.5);const[x,y]=e.aimed||[e.x,e.y];burst(e.x,e.y,24,PAL.yellow);float(.5,Math.max(.12,e.y-.1),'STOPPED!',PAL.green,34*size());talk(e,'stop')});
+on('rage',e=>{sfx.rage();jolt(.8);burst(e.x,e.y,20,PAL.red);talk(e,'mad')});
+on('hop',e=>{sfx.hop();talk(e,'go',.3)});
+on('hopped',e=>{if(e.kind!='boss_chomp')return;sfx.thud();jolt(.45);burst(e.x,Math.min(.98,e.y+.9/G.page.n),8,PAL.grey)});
+on('cut',(s,x,y)=>{sfx.snip();burst(x,y,9,PAL.sky);fx('parry',{x,y,dur:260})});
+on('land',s=>{fx('boom',{x:s.x,y:s.y,r:.11,quiet:true})});
+on('parry',(e,x,y,s)=>{sfx.parry();fx('parry',{x,y});burst(x,y,10,PAL.green);float(x,Math.max(.08,y-.07),s?'RETURNED!':'BLOCKED! +ink',PAL.green,23*size());if(s)fx('spark',{a:[x,y],b:[e.x,e.y]})});
+on('early',e=>{sfx.early();float(e.x,Math.max(.08,e.y-.07),'Too soon!',PAL.white,18*size())});
+on('cast',a=>{if(a.quick&&a.hits)float(.5,.95,`QUICK! +${Math.round((CFG.quick-1)*100)}%`,PAL.green,17*size());sfx[a.master?'master':a.cross?.length?'boom':a.beams?.length?'beam':a.loops?.length?'trap':a.corners?.length?'spark':'slash']()});
 on('found',()=>sfx.found());
 on('pick',()=>sfx.pick());
 on('over',()=>sfx.over());
 on('stamp',()=>sfx.stamp());
-on('wave',()=>{clearFx();hits.clear()});
+on('wave',p=>{clearFx();hits.clear();const b=p.boss&&p.es[0];if(b){sfx.rage();jolt(1);talk(b,'in');emit('toast',KINDS[b.kind].n+'!',true)}});
 
 let last=0,state='',landed=false;
 // one frame. hold: draw without moving time on (dev page). Returns dt.

@@ -1,10 +1,10 @@
 // Turns an analysed drawing into hits: loops trap, lines slice, corners spark, crossings explode, twins beam.
 import {G,sticker} from './state.js';
 import {CFG,KINDS} from './config.js';
-import {damage,trap,shield,alive} from './combat.js';
+import {damage,trap,shield,alive,cutShots} from './combat.js';
 import {analyze} from './grammar.js';
 import {fx,float} from './art/fx.js';
-import {resample,dist,segDist,inside,mean,clamp} from './util.js';
+import {resample,dist,segDist,inside,mean,clamp,crosses} from './util.js';
 
 let page=null,later=[],zones=[];      // delayed echoes, lingering burns and plugholes: all die with the page
 const sync=()=>{if(G.page!==page){page=G.page;later=[];zones=[]}};
@@ -29,6 +29,7 @@ const trapMs=(e,mul)=>((KINDS[e.kind]?.boss?CFG.trapBoss:CFG.trap)+1000*sticker(
 function run(a,mul,own,once){
  const strokes=a.lines.map(s=>resample(s,.01)),m=a.master?.k;
 
+ cutShots(crosses(strokes,CFG.shotR));   // stamps and copies break thrown things too
  for(const l of a.loops){
   const got=alive().filter(e=>inside(mid(e),l.poly));
   for(const e of got)trap(e,trapMs(e,mul));
@@ -59,6 +60,7 @@ function run(a,mul,own,once){
  const R=CFG.burstR*(1+.25*sticker('bang'));
  a.cross.forEach((p,i)=>{
   fx('boom',{x:p[0],y:p[1],r:i?R*.75:R,delay:i*70,quiet:i>0||a.master});   // one shout is plenty
+  cutShots((x,y)=>dist([x,y],p)<=R);
   for(const e of alive())if(far(e,p)<=R)hit(e,CFG.dmg.burst*mul,'burst',near(e,p));
   const c=sticker('crayon');
   if(c){const ms=2000*c;fx('burn',{x:p[0],y:p[1],r:R*.75,ms});zones.push({x:p[0],y:p[1],r:R*.75,left:ms,wait:1000,every:1000,dmg:CFG.burn*mul,burn:1})}});

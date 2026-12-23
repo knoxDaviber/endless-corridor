@@ -25,5 +25,8 @@ export function centroid(p){const A=area(p);if(Math.abs(A)<1e-6)return mean(p);l
  for(let i=0,j=p.length-1;i<p.length;j=i++){const k=p[j][0]*p[i][1]-p[i][0]*p[j][1];x+=(p[j][0]+p[i][0])*k;y+=(p[j][1]+p[i][1])*k}
  return[x/(6*A),y/(6*A)]}
 export const mean=p=>[p.reduce((s,q)=>s+q[0],0)/p.length,p.reduce((s,q)=>s+q[1],0)/p.length];
+// where a thrown thing is: a quick lob to its landing spot, then it hangs there and swells. [x,y,size 0..1]
+export const shotAt=s=>{const k=clamp(s.t/(s.T*.35),0,1),q=1-(1-k)**2;return[s.ox+(s.x-s.ox)*q,s.oy+(s.y-s.oy)*q-Math.sin(3.1416*q)*.1,.35+.3*q+.35*clamp(s.t/s.T,0,1)]};
+export const crosses=(strokes,r)=>(x,y)=>strokes.some(s=>s.some((p,i)=>i&&segDist([x,y],s[i-1],p)<r));
 export function inside([x,y],p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++)
  if((p[i][1]>y)!==(p[j][1]>y)&&x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0])c=!c;return c}

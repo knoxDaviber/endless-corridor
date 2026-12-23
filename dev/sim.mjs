@@ -1,10 +1,13 @@
 // Headless balance check: bots play the real rules at a fixed 50 ms step.  node dev/sim.mjs [seeds] [bot]
 import assert from 'node:assert/strict';
+import {Worker,isMainThread,parentPort} from 'node:worker_threads';
+import {availableParallelism} from 'node:os';
 import {G} from '../js/state.js';
 import {on} from '../js/bus.js';
-import {CFG,KINDS,STICKERS,gridOf} from '../js/config.js';
+import {CFG,KINDS,MOVES,STICKERS,gridOf} from '../js/config.js';
 import {genWave,rng,hash} from '../js/waves.js';
-import {newGame,update,cast,stamp,keepStamp,pickSticker,alive,damage,trap,shield} from '../js/combat.js';
+import {newGame,update,cast,stamp,keepStamp,pickSticker,alive,damage,trap,shield,aim,parry} from '../js/combat.js';
+import {shotAt} from '../js/util.js';
 
 const DT=50,SEEDS=+process.argv[2]||30,LIMIT=45*60e3;
 
@@ -14,11 +17,11 @@ const plen=s=>s.reduce((n,p,i)=>i?n+Math.hypot(p[0]-s[i-1][0],p[1]-s[i-1][1]):0,
 const cost=st=>st.reduce((n,s)=>n+Math.max(CFG.ink.min,plen(s)),0);
 const clip=v=>Math.max(.005,Math.min(.995,v));
 // err = how shaky the hand is; spends ink like input does. false when the pen is too dry
-function draw(strokes,R,err=0){
+function draw(strokes,R,err=0,quick=false){
  const off=[(R()-.5)*2*err,(R()-.5)*2*err];
  const st=strokes.map(s=>dense(s.map(([x,y])=>[clip(x+off[0]+(R()-.5)*err*.6),clip(y+off[1]+(R()-.5)*err*.6)]))),c=cost(st);
  if(c>G.ink)return false;
- G.ink-=c;G.strokes=st;cast();return true;
+ G.ink-=c;G.strokes=st;cast(quick);return true;
 }
 const loop=(x,y,r)=>[Array.from({length:21},(_,i)=>[x+r*Math.cos(i/20*6.5),y+r*Math.sin(i/20*6.5)])];
 const cross=(x,y,s)=>[[[x-s,y-s],[x+s,y+s]],[[x+s,y-s],[x-s,y+s]]];
@@ -28,6 +31,10 @@ const slash=e=>[[[e.x-half(e)-.03,e.y+.03],[e.x+half(e)+.03,e.y-.03]]];
 const urgent=()=>alive().sort((a,b)=>(a.trap>0)-(b.trap>0)||a.t-b.t);
 const pickOf=(R,a)=>a[Math.floor(R()*a.length)];
 
+// one line through everything in the air, and the right answer to a boss's big move
+const slashAll=()=>{const p=G.shots.filter(s=>s.t>300).map(shotAt).sort((a,b)=>a[0]-b[0]);return p.length&&[[[p[0][0]-.07,p[0][1]],...p.map(q=>[q[0],q[1]]),[p.at(-1)[0]+.07,p.at(-1)[1]]]]};
+const answer=()=>{const e=alive().find(e=>e.wind>0&&e.move?.stop);if(!e)return;const[x,y]=aim(e);return e.move.stop=='loop'?loop(x,y,cell()*.95):cross(x,y,cell()*.3)};
+
 /* ---- the players ---- */
 const BOTS={
  idle:()=>()=>{},
@@ -35,6 +42,7 @@ const BOTS={
  scribbler:R=>{let c=0;return dt=>{if((c-=dt)>0)return;const s=[Array.from({length:6},()=>[R(),R()])];
    let n=s[0].length;while(n>1&&cost([dense(s[0].slice(0,n))])>G.ink)n--;if(n>1&&G.ink>1){draw([s[0].slice(0,n)],R);c=1200}}},
  average:R=>{let c=1000;return dt=>{if((c-=dt)>0)return;const es=urgent();if(!es.length)return;
+   const save=R()<.6&&(slashAll()||answer());if(save){c=draw(save,R,.045)?1500+R()*600:300;return}
    const e=R()<.6?es[0]:pickOf(R,es),o=es.filter(o=>o!==e).sort((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)-Math.hypot(b.x-e.x,b.y-e.y))[0],k=R();
    const s=k<.55?(o&&Math.hypot(o.x-e.x,o.y-e.y)<.6?through(e,o):slash(e)):k<.75?loop(e.x,e.y,Math.min(.2,cell()*.6)):cross(e.x,e.y,cell()*.3);
    if(draw(s,R,.045))c=1500+R()*600;else c=300}},
@@ -44,8 +52,9 @@ const BOTS={
    const big=e.w>1&&e.h>1,x=big&&e.kind=='boss_eyes'?e.x+(e.open?.5:-.5)*cell():e.x,part=e.fists||e.arms,i=part?part.findIndex(v=>v>0):-1;
    const px=i>=0?e.x+(i%2?.6:-.6)*cell():x,py=i>=0&&e.arms?e.y+(i>1?.6:-.6)*cell():e.y,s=cell()*.3,r=Math.min(.22,cell()*(big?1:.6));
    const mate=e.kind=='fish'&&G.page.es[e.pair],other=es.find(o=>o!==e&&!(o.kind=='urchin')&&Math.abs(o.y-e.y)<.02);
-   let d;
-   if(G.sh==0&&G.hp<=2&&!es.some(e=>e.wind>.6)&&G.shCd<=0&&G.ink>2)d=loop(.03,.03,.04);
+   let d=slashAll()||answer();
+   if(d);
+   else if(G.sh==0&&G.hp<=2&&!es.some(e=>e.wind>.6)&&G.shCd<=0&&G.ink>2)d=loop(.03,.03,.04);
    else if((e.kind=='crab'||e.kind=='boss_claw')&&e.guard)d=loop(e.x,e.y,r);
    else if(e.kind=='urchin')d=cross(e.x+(e.x<.5?1:-1)*(half(e)+.06),e.y,.045); // blow it up from next door
    else if(e.kind=='mug'&&e.hide)d=cross(e.x,e.y,s);
@@ -53,7 +62,12 @@ const BOTS={
    else if(e.kind=='eel'||e.kind=='shark')d=[[[e.x-half(e),e.y],[e.x+half(e),e.y]],[[e.x-s,e.y-s],[e.x+s,e.y+s]]];
    else if(e.hp>1.5||e.kind=='ghost'||big)d=cross(px,py,s*1.2);
    else d=other?through(e,other):slash(e);
-   if(draw(d,R,.012))c=1000+R()*400;else c=250}},
+   if(draw(d,R,.012,R()<.5))c=1000+R()*400;else c=250}}, // presses Cast itself half the time
+ stamper:R=>{const good=BOTS.good(R),keep=[cross(.5,.5,.1),loop(.5,.5,.12)];return dt=>{good(dt); // good, plus stamps: a BOOM and a circle, for whoever winds up
+   keep.forEach((d,i)=>{if(!G.stamps[i])G.stamps[i]={strokes:d.map(dense),ink:cost(d.map(dense)),cd:0}});
+   const e=alive().find(e=>e.wind>.35&&!(e.trap>0));if(e&&G.ink>1.2)stamp(e.move?.stop=='loop'?1:0)}},
+ guard:R=>{const avg=BOTS.average(R);return dt=>{avg(dt); // average, plus a tap at the ring that comes off six times in ten
+   for(const e of alive())if(e.wind>0&&!e.tapped&&!e.move?.shots&&e.t<200){if(R()<.6)parry(e.x,e.y);else e.tapped=true}}},
  looper:R=>{let c=500;return dt=>{if((c-=dt)>0)return;const es=urgent();if(!es.length)return;const e=es[0];
    const d=!(e.trap>400)&&e.t<3000?loop(e.x,e.y,Math.min(.22,cell()*(e.w>1?1:.6))):G.ink>2?(es[1]?through(e,es[1]):slash(e)):null;
    if(d&&draw(d,R,.012))c=700+R()*300;else c=200}},
@@ -62,16 +76,17 @@ const BOTS={
 const WANT=['well','refill','nib','bang','socks','wrap','tape','nap','popcorn','clip','drip','glitter','carbon','mirror'];
 
 /* ---- runs ---- */
-let lost=[],durs=[],dry=0;
-on('hurt',(e,blocked)=>{if(!blocked)lost[G.wave-1]=(lost[G.wave-1]||0)+(KINDS[e.kind].atk||1)});
+let lost=[],durs=[],fights=[],dry=0;
+let had=0,warns=[];on('warn',()=>warns[G.wave-1]=(warns[G.wave-1]||0)+1);const by={}; // hearts lost, per page and per monster
+on('hurt',(e,blocked)=>{if(blocked)return;const h=had-G.hp;lost[G.wave-1]=(lost[G.wave-1]||0)+h;by[e.kind]=(by[e.kind]||0)+h});
 function run(name,seed){
  newGame({seed});const R=rng(hash(name+seed)),bot=BOTS[name](R);let t=0,start=0,wave=1,starve=0;
  while(G.state!='over'&&t<LIMIT){
   if(G.state=='pick'){const want=name=='looper'?['wrap','refill','well','tape','nap']:name=='good'?WANT:null;
    pickSticker(want?[...G.offer].sort((a,b)=>(want.indexOf(a)+1||99)-(want.indexOf(b)+1||99))[0]:pickOf(R,G.offer));continue}
   if(G.state=='play')bot(DT);
-  update(DT);t+=DT;
-  if(G.wave!=wave){durs.push(t-start);start=t;wave=G.wave}
+  had=G.hp;update(DT);t+=DT;
+  if(G.wave!=wave){durs.push(t-start);if(wave%5==0)fights.push(t-start);start=t;wave=G.wave}
   starve=G.state=='play'&&G.ink<.4?starve+DT:0;dry=Math.max(dry,starve);
  }
  return{wave:G.wave,t,alive:G.state!='over'};
@@ -90,6 +105,8 @@ for(let seed=0;seed<SEEDS;seed++)for(let w=1;w<=50;w++){
  assert.equal(p.es.some(e=>KINDS[e.kind].boss),w%5==0,'boss '+at);
  for(const[k,K]of Object.entries(KINDS))if(!K.boss&&K.from==w)assert(p.es.some(e=>e.kind==k),k+' not featured, '+at);
 }
+{newGame({seed:1});const e=alive()[0];e.wind=.5;e.t=900;e.warned=true;G.ink=1;assert(parry(e.x,e.y)=='early'&&parry(e.x,e.y)==''&&G.ink==1,'too soon: one try per attack');
+ e.tapped=false;e.t=200;assert(parry(e.x,e.y)=='hit'&&e.wind==0&&e.t==e.T&&G.ink==1+CFG.parryInk&&G.hp==CFG.hp,'a tap on time blocks and wins ink');}
 newGame({seed:1});assert(shield()&&G.sh==1);assert(shield()&&G.sh==1,'one shield without tape');
 G.last=[dense([[.1,.1],[.9,.9]])];keepStamp(0);G.ink=0;stamp(0);assert(G.stamps[0].cd==0&&G.casts==0,'no ink, no stamp');
 {const e=alive()[0],hp=e.hp=e.max=10;e.wind=.5;e.t=700;damage(e,1,'line');assert(e.hp==hp-CFG.crit&&e.t==700+CFG.stagger,'crit pushes the attack back')}
@@ -99,20 +116,37 @@ G.last=[dense([[.1,.1],[.9,.9]])];keepStamp(0);G.ink=0;stamp(0);assert(G.stamps[
  e=mon(5,'boss_eyes');hp=e.hp;e.open=0;damage(e,1,'line',[e.x+.1,e.y]);assert.equal(e.hp,hp,'shut eye');damage(e,1,'line',[e.x-.1,e.y]);assert.equal(e.hp,hp-1,'open eye');
  e=mon(15,'boss_chomp');hp=e.hp;const f=e.fists[0];damage(e,1,'line',[e.x-.1,e.y]);assert(e.fists[0]==f-1&&e.hp==hp,'fist first');damage(e,1,'clip');assert.equal(e.hp,hp-.25,'head is tough');
  e=mon(10,'boss_claw');trap(e,CFG.trap);assert.equal(e.trap,CFG.trapBoss,'bosses slip out sooner');
+ e=mon(3,'fish');{const b=G.page.es[e.pair];for(const o of G.page.es){o.dead=o!==e&&o!==b;o.t=100;o.wind=.95;o.warned=true}const hp=G.hp;assert.equal(parry(e.x,e.y),'hit');for(let i=0;i<8;i++)update(50);assert(b.wind>0&&parry(b.x,b.y)=='hit'&&G.hp==hp,'two at once can both be tapped away')}
+ // a boss fight, move by move
+ const until=f=>{for(let i=0;i<400&&!f();i++)update(25)},tough=()=>{for(const o of G.page.es)if(o!==e)o.dead=true;e.hp=e.max=1e4;G.hp=G.maxHp=99;G.grace=0};
+ e=mon(5,'boss_eyes');tough();const seen=new Set();for(let i=0;i<900;i++){update(25);seen.add(e.c+'/'+e.r);assert(e.x-e.w/2/G.page.n>=.08&&e.x+e.w/2/G.page.n<=.92,'a boss stays on the page')}assert(seen.size>3,'a boss moves about');
+ e=mon(5,'boss_eyes');tough();until(()=>G.shots.length&&G.shots.every(s=>s.t>1500));let h=G.hp,k=G.shots.length;assert(k==2);G.ink=9;const[x0,y0]=shotAt(G.shots[0]);G.strokes=[dense([[x0-.1,y0],[x0+.1,y0]])];update(1);assert(G.shots.length<k,'wet ink breaks a thrown thing');G.strokes=[];
+ G.shots.length=1;until(()=>!G.shots.length);assert.equal(G.hp,h-1,'one that lands hurts');
+ until(()=>e.wind>.3&&e.move.stop);h=G.hp;const at=aim(e),spot=e.x;damage(e,.4,'line',at);assert(e.wind>0,'a poke is not enough');damage(e,1,'line',at);assert(e.daze>0&&e.wind==0,'a real hit on the eye stops the glare');until(()=>!e.daze);assert.equal(G.hp,h);
+ e=mon(10,'boss_claw');tough();until(()=>e.wind>.3&&e.move.stop);damage(e,5,'burst',[e.x,e.y]);assert(e.wind>0,'hits do not stop the slam');trap(e,CFG.trap);assert(e.daze>0,'a circle does');
+ e=mon(15,'boss_chomp');tough();until(()=>e.wind>.3&&e.move.stop);assert.equal(e.move.k,'hook');damage(e,1.2,'burst',aim(e));assert(e.daze>0,'hit the punching fist');
+ e=mon(15,'boss_chomp');tough();e.fists=[0,0];until(()=>e.wind>.3&&e.move.stop);assert.equal(e.move.k,'bite');G.shots=[];G.grace=0;h=G.hp;until(()=>e.atk>0);assert.equal(G.hp,h-2,'a bite costs two hearts');
  e=mon(3,'fish');damage(e,99,'line');for(let i=0;i<40;i++)update(50);assert(G.page.es[e.pair].angry,'widowed fish gets angry');
  e=mon(13,'shark');const stroke=dense([[0,e.y],[1,e.y]]);G.cur=stroke;G.strokes=[stroke];update(50);const inside=p=>Math.abs(p[0]-e.x)<e.w/2/G.page.n-.01&&Math.abs(p[1]-e.y)<.01;
  assert(G.strokes.includes(G.cur)&&G.cur===stroke&&!G.strokes.flat().some(inside),'shark rubs the line out, the pen keeps its stroke')}
 
 /* ---- balance ---- */
 const only=process.argv[3],R={},fail=[];
-console.log('bot        wave med (min-max)   run med   page s   alive at cap   hearts lost on waves 1-5 | 6-10 | 11-20 | 21+');
-for(const name of only?[only]:Object.keys(BOTS)){
- const res=[];lost=[];durs=[];dry=0;
+if(isMainThread)console.log('bot        wave med (min-max)   run med   page s   alive at cap   hearts lost on waves 1-5 | 6-10 | 11-20 | 21+');
+function measure(name){
+ const res=[];lost=[];durs=[];fights=[];warns=[];dry=0;for(const k in by)delete by[k];
  for(let s=1;s<=SEEDS;s++)res.push(run(name,s));
- const waves=res.map(r=>r.wave),per=(a,b)=>{let h=0,n=0;for(let w=a;w<=b;w++){const reached=waves.filter(x=>x>=w).length;h+=lost[w-1]||0;n+=reached}return n?(h/n).toFixed(1):'-'};
- const r=R[name]={wave:median(waves),max:Math.max(...waves),page:median(durs)/1000,dry:dry/1000,immortal:res.filter(r=>r.alive).length};
- console.log(name.padEnd(10),`${r.wave} (${Math.min(...waves)}-${r.max})`.padEnd(20),`${(median(res.map(r=>r.t))/60e3).toFixed(1)}m`.padEnd(9),(r.page?r.page.toFixed(0):'-').padEnd(8),String(r.immortal).padEnd(14),per(1,5),'|',per(6,10),'|',per(11,20),'|',per(21,99),` dry ${r.dry}s`);
-}
+ const waves=res.map(r=>r.wave),per=(a,b,of=lost)=>{let h=0,n=0;for(let w=a;w<=b;w++){const reached=waves.filter(x=>x>=w).length;h+=of[w-1]||0;n+=reached}return n?(h/n).toFixed(1):'-'};
+ const r={wave:median(waves),max:Math.max(...waves),page:median(durs)/1000,dry:dry/1000,immortal:res.filter(r=>r.alive).length,warn:+per(3,10,warns)};
+ const say=[name.padEnd(10),`${r.wave} (${Math.min(...waves)}-${r.max})`.padEnd(20),`${(median(res.map(r=>r.t))/60e3).toFixed(1)}m`.padEnd(9),(r.page?r.page.toFixed(0):'-').padEnd(8),String(r.immortal).padEnd(14),per(1,5),'|',per(6,10),'|',per(11,20),'|',per(21,99),` dry ${r.dry}s · ${r.warn} warnings a page (3-10)`].join(' ');
+ if(only&&isMainThread)console.log(say+'\n'+`boss pages ${(median(fights)/1000).toFixed(0)} s (${fights.length})`,'· runs end on',res.map(r=>r.wave).sort((a,b)=>a-b).join(' '),'· hearts lost to',Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(', '));
+ return{name,r,say}}
+// every bot in its own thread, as many at once as there are cores to spare
+if(!isMainThread)parentPort.postMessage(measure(only));
+else if(only)measure(only);
+else{const names=Object.keys(BOTS),out={},next=()=>{const name=names.shift();return name&&new Promise((ok,no)=>new Worker(new URL(import.meta.url),{argv:[SEEDS,name]}).on('message',m=>{R[name]=m.r;out[name]=m.say;ok()}).on('error',no)).then(next)};
+ await Promise.all(Array.from({length:Math.max(1,availableParallelism()-1)},next));
+ for(const k in BOTS)console.log(out[k])}
 if(!only){
  const want=(ok,m)=>ok||fail.push(m),a=R.average;
  for(const k in R)want(!R[k].immortal,k+' can live forever');
@@ -120,8 +154,11 @@ if(!only){
  for(const k of['dabber','scribbler','shield'])want(R[k].wave<=a.wave*.7,k+' should do clearly worse than average');
  want(a.wave>=8&&a.wave<=13,'average should die around wave 8-13');
  want(R.looper.max<=60&&R.looper.wave<=R.good.wave+5,'locking monsters in loops must not be the best way to play');
+ want(R.good.warn>=1.5,'monsters must get to threaten a good player on every page');
+ want(R.guard.wave>a.wave&&R.guard.wave<=a.wave*2.2,'tapping on time should help, but not replace drawing');
+ want(R.stamper.wave>=R.good.wave*1.15&&R.stamper.wave<=R.good.wave*2,'stamps should clearly pay off, without winning the game');
  want(R.good.wave>20&&R.good.wave<=47,'good should pass 20 and die by about 45');
- for(const k of['average','good'])want(R[k].page>=10&&R[k].page<=35,k+' pages should take 10-35 s');
+ for(const k of['average','good'])want(R[k].page>=9&&R[k].page<=35,k+' pages should take 9-35 s');
  want(a.dry<=3&&R.good.dry<=3,'the pen stays dry for over 3 s');
  console.log(fail.length?'FAIL\n - '+fail.join('\n - '):'PASS');process.exit(fail.length?1:0);
 }

@@ -85,6 +85,7 @@ h1,h2,h3{font-weight:700}
 #cast .lbl{position:relative;display:flex;align-items:center;gap:6px}
 #cast.idle{--c:var(--cream);--cD:var(--gold)}
 #cast.idle .lbl{opacity:.6}
+#cast small{font-size:15px;background:var(--green);border:2px solid var(--ink);border-radius:7px 9px 6px 8px;padding:0 4px;line-height:1.25;rotate:4deg}#cast.idle small{display:none}
 #cast.pop{animation:pop .25s}#cast.dud{animation:jolt .3s}
 .stamp{position:relative;width:60px;height:66px;flex:none;background:none;border:0;--r:2.5deg;transform:rotate(var(--r));filter:drop-shadow(3px 6px 0 var(--t-shadow))}
 .stamp:active{transform:translate(2px,4px) rotate(var(--r)) scale(.97)}
@@ -93,6 +94,12 @@ h1,h2,h3{font-weight:700}
 .stamp>i{position:absolute;left:-3px;top:-8px;font-style:normal;font-size:14px}
 @media (pointer:coarse){.stamp>i{display:none}} /* the number is only the keyboard key */
 .stamp.hold{animation:pop .3s}
+/* a button worth pressing right now */
+.want,[data-hint=keep] .stamp:not(.full),[data-hint=use] .stamp.full{animation:want .7s infinite}
+[data-hint=keep] .stamp:not(.full)::after,[data-hint=use] .stamp.full::after{content:'Keep it!';position:absolute;left:50%;top:-15px;translate:-50% 0;white-space:nowrap;font-size:14px;line-height:1.2;padding:1px 6px;background:var(--yellow);border:2px solid var(--ink);border-radius:7px}
+[data-hint=keep] .stamp:not(.full)+.stamp:not(.full){animation:none}[data-hint=keep] .stamp:not(.full)+.stamp:not(.full)::after{content:none}
+[data-hint=use] .stamp.full::after{content:'Use it!';background:var(--green)}
+#ink.gain{animation:pop .3s}
 
 /* Nib leans in with a few words */
 #nib{position:absolute;left:8px;right:8px;top:6px;display:flex;align-items:center;gap:12px;pointer-events:none;z-index:4}
@@ -290,6 +297,7 @@ h1,h2,h3{font-weight:700}
 }
 
 @keyframes jolt{15%{transform:translateX(-7px) rotate(-3deg)}40%{transform:translateX(6px) rotate(2deg)}65%{transform:translateX(-4px)}85%{transform:translateX(2px)}}
+@keyframes want{0%,60%,100%{scale:1;rotate:0deg}20%{scale:1.09;rotate:-4deg}40%{scale:1.09;rotate:4deg}}
 @keyframes pop{0%{scale:.9}55%{scale:1.08}100%{scale:1}}
 @keyframes beat{0%,100%{scale:1}20%{scale:1.18}40%{scale:1}}
 @keyframes flip{0%{scale:1 1}45%{scale:1 .1}70%{scale:1 1.12}100%{scale:1 1}}

@@ -3,9 +3,10 @@
 // boss_spill arms = quadrants [top-left, top-right, bottom-left, bottom-right]. face 1 = looking right.
 import {G,settings,sticker,maxInk} from './state.js';
 import {emit} from './bus.js';
-import {CFG,KINDS,STICKERS,SLOTS} from './config.js';
+import {CFG,KINDS,MOVES,ROAM,STICKERS,SLOTS} from './config.js';
 import {genWave,rng,hash} from './waves.js';
 import {castDrawing,updateSpells} from './spells.js';
+import {shotAt,crosses} from './util.js';
 
 const GRACE=900,SHIELD_DRY=5000,BLOT=6000,GUARD_DOWN=2000,DIRECT=['line','spark','burst','beam'];
 export const alive=()=>(G.page?.es||[]).filter(e=>!e.dead);
@@ -16,7 +17,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function newGame({seed=Math.floor(Math.random()*1e9),daily=false}={}){
  for(const k in G)delete G[k];
  Object.assign(G,{state:'play',seed,daily,wave:1,hp:CFG.hp,maxHp:CFG.hp,sh:0,shCd:0,grace:0,strokes:[],cur:null,aid:null,idle:null,last:null,look:[.5,.5],
-  page:genWave(1,seed),next:genWave(2,seed),turn:0,clearT:0,stickers:{},offer:[],stamps:[null,null],shk:0,hurt:0,kills:0,casts:0,castHits:0,combo:0,score:0,blots:[],found:[],t:0,
+  page:genWave(1,seed),next:genWave(2,seed),turn:0,clearT:0,stickers:{},offer:[],stamps:[null,null],shk:0,hurt:0,kills:0,casts:0,castHits:0,combo:0,score:0,blots:[],shots:[],found:[],t:0,
   rand:rng(hash(seed+':run'))});
  G.ink=maxInk();emit('wave',G.page);
 }
@@ -28,17 +29,24 @@ export function damage(e,amount,src,at){
  if(direct)G.castHits++;
  if(e.kind=='mug'&&e.hide&&src!='burst')return miss();
  if(e.kind=='boss_eyes'&&at&&(at[0]>e.x)!=!!e.open)return miss();
- if(direct&&e.wind>0){crit=true;e.t=Math.min(e.T,e.t+CFG.stagger*Math.min(1,amount));e.wind=0;amount*=CFG.crit*(1+.5*sticker('glitter'));emit('crit',e)} // a poke barely delays it
+ if(direct&&e.wind>0&&!boss(e)){crit=true;e.t=Math.min(e.T,e.t+CFG.stagger*Math.min(1,amount));e.wind=0;amount*=CFG.crit*(1+.5*sticker('glitter'));emit('crit',e)} // a poke barely delays it
  if(e.bubble){e.bubble=false;e.regrow=5000;return miss()}
+ if(e.daze>0)amount*=CFG.dazeDmg;
  if(e.trap>0)amount*=1+.5*sticker('wrap');
  if(e.guard&&!(e.trap>0)&&(e.kind=='boss_claw'||src=='line'||src=='beam'))amount*=.25;
- const parts=e.fists||e.arms;
+ const parts=e.fists||e.arms,big=direct&&e.wind>0&&e.move?.stop=='hit';
  if(parts&&parts.some(v=>v>0)){
   const i=!at?-1:e.fists?+(at[0]>e.x):(at[0]>e.x)+2*(at[1]>e.y);
-  if(parts[i]>0){parts[i]=Math.max(0,parts[i]-amount);return landed(e,amount,src,crit)}
+  if(parts[i]>0){
+   if(big&&i==e.part){crit=true;e.need-=amount;amount*=CFG.crit}
+   parts[i]=Math.max(0,parts[i]-amount);landed(e,amount,src,crit);
+   if(e.part==i&&e.wind>0&&(e.need<=0||!parts[i]))stop(e);
+   return amount}
   amount*=.25}
+ if(big&&!e.move.part){crit=true;e.need-=amount;amount*=CFG.crit}
  e.hp-=amount;landed(e,amount,src,crit);
  if(e.hp<=1e-6&&!e.dead)kill(e);
+ else if(big&&!e.move.part&&e.need<=0&&!e.dead)stop(e);
  return amount;
 }
 function landed(e,amount,src,crit){
@@ -50,12 +58,13 @@ function landed(e,amount,src,crit){
 function kill(e){
  e.dead=true;e.dt=0;e.hp=0;e.wind=0;G.kills++;G.score+=boss(e)?500:Math.round(KINDS[e.kind].cost*50);
  G.ink=Math.min(maxInk(),G.ink+CFG.ink.kill*(1+sticker('drip')));
- if(boss(e))G.hp=Math.min(G.maxHp,G.hp+1);
+ if(boss(e)){G.hp=Math.min(G.maxHp,G.hp+1);cutShots(()=>true)}
  emit('kill',e);
  const pop=sticker('popcorn');if(pop)for(const o of alive().filter(o=>near(e,o)))damage(o,pop,'clip');
 }
 export function trap(e,ms){
  if(!e||e.dead)return;
+ if(e.wind>0&&e.move?.stop=='loop')return stop(e);
  if(boss(e))ms=Math.min(ms,CFG.trapBoss+1000*sticker('wrap'));
  // loops wear off: each fresh trap on the same monster is shorter, so no build can lock a page forever
  const t=ms*.75**(e.worn||0);
@@ -68,17 +77,17 @@ export function shield(){
 }
 
 /* ---------- casting and stamps ---------- */
-function spell(strokes){
+function spell(strokes,how={}){ // how {quick} or {stamp}: worth more than waiting
  G.casts++;G.castHits=0;
- const a=castDrawing(strokes,{mul:1});
+ const a=castDrawing(strokes,{mul:how.stamp?CFG.stampMul:how.quick?CFG.quick:1});
  G.combo=G.castHits?G.combo+1:0;
  const m=a?.master;if(m&&!G.found.includes(m.k)){G.found.push(m.k);emit('found',m)}
- emit('cast',{...a,strokes,hits:G.castHits,combo:G.combo});
+ emit('cast',{...a,...how,strokes,hits:G.castHits,combo:G.combo});
 }
-export function cast(){
+export function cast(quick=false){
  if(G.state!='play')return;
  const st=G.strokes.filter(s=>s.length>1);G.strokes=[];G.cur=null;G.aid=null;G.idle=null;
- if(st.length){G.last=st;spell(st)}
+ if(st.length){G.last=st;spell(st,{quick})}
 }
 const plen=s=>s.reduce((n,p,i)=>i?n+Math.hypot(p[0]-s[i-1][0],p[1]-s[i-1][1]):0,0);
 export function keepStamp(i){
@@ -88,12 +97,13 @@ export function keepStamp(i){
 }
 export function stamp(i){
  const s=G.stamps?.[i];if(G.state!='play'||!s||s.cd>0)return;
- const e=alive().sort((a,b)=>(a.trap>0)-(b.trap>0)||a.t-b.t)[0];if(!e)return;
+ // it aims itself: at the ringed spot of a big move first, then at whoever attacks next
+ const big=e=>e.wind>0&&!!e.move?.stop,e=alive().sort((a,b)=>big(b)-big(a)||(a.trap>0)-(b.trap>0)||a.t-b.t)[0];if(!e)return;
  const cost=s.ink*CFG.stampCost;
  if(G.ink<cost)return emit('toast','Not enough ink for that stamp yet');
- const pts=s.strokes.flat(),mid=k=>(Math.min(...pts.map(p=>p[k]))+Math.max(...pts.map(p=>p[k])))/2,dx=e.x-mid(0),dy=e.y-mid(1);
+ const pts=s.strokes.flat(),mid=k=>(Math.min(...pts.map(p=>p[k]))+Math.max(...pts.map(p=>p[k])))/2,[ax,ay]=big(e)?aim(e):[e.x,e.y],dx=ax-mid(0),dy=ay-mid(1);
  G.ink-=cost;s.cd=CFG.stampCd;emit('stamp',i);
- spell(s.strokes.map(st=>st.map(p=>[p[0]+dx,p[1]+dy])));
+ spell(s.strokes.map(st=>st.map(p=>[p[0]+dx,p[1]+dy])),{stamp:true});
 }
 
 /* ---------- the monsters' turn ---------- */
@@ -104,14 +114,61 @@ function hurt(e,hearts){
  emit('hurt',e,blocked);
  if(G.hp<=0){G.state='over';G.idle=null;G.aid=null;G.cur=null;emit('over')}
 }
-const addBlot=()=>G.blots.push({x:.15+.7*G.rand(),y:.15+.7*G.rand(),r:.13,t:BLOT});
+const addBlot=(x=.15+.7*G.rand(),y=.15+.7*G.rand())=>G.blots.push({x,y,r:.13,t:BLOT});
+// bosses take turns: throw something, then a big move
+const bigNext=e=>!!((e.nth||0)%2),warning=e=>!boss(e)?CFG.wind:bigNext(e)?CFG.tell:CFG.throw;
+function windUp(e){
+ e.warned=true;e.tapped=false;
+ if(boss(e)){
+  const M=MOVES[e.kind],left=(e.fists||e.arms||[]).flatMap((v,i)=>v>0?[i]:[]);
+  e.move=bigNext(e)?M.find(m=>!m.shots&&(!m.part||left.length)):M[0];e.need=CFG.need;
+  e.part=e.move.part?left[Math.floor(G.rand()*left.length)]:-1}
+ emit('warn',e);
+}
+// the spot that stops a big move, on the board
+export function aim(e){
+ const u=1/G.page.n,k=e.move?.k;
+ return k=='glare'?[e.x+(e.open?.5:-.5)*u,e.y]:k=='hook'?[e.x+(e.part?.8:-.8)*u,e.y-.12*u]:k=='slap'?[e.x+(e.part%2?.62:-.62)*u,e.y+(e.part>1?.55:-.45)*u]:[e.x,e.y]}
+// the right answer to a big move: it is called off and the boss sees stars
+function stop(e){e.wind=0;e.nth=(e.nth||0)+1;e.warned=false;e.t=e.T;e.daze=CFG.daze;emit('stop',e)}
+function launch(e){
+ for(let i=0,n=e.move.shots+(e.angry?1:0);i<n;i++){
+  let x,y,tries=0;const d=(a,b)=>Math.hypot(a-x,b-y);
+  do{x=.14+.72*G.rand();y=.14+.72*G.rand()}while(++tries<40&&(d(e.x,e.y)<.3||G.shots.some(s=>d(s.x,s.y)<.24)));
+  G.shots.push({k:e.move.k,e,x,y,ox:e.x,oy:e.y,t:-i*350,T:CFG.shot})}
+}
+// hit(x,y): is the thing at x,y broken?
+export function cutShots(hit){
+ for(const s of G.shots.filter(s=>s.t>0)){const[x,y]=shotAt(s);if(!hit(x,y))continue;
+  G.shots.splice(G.shots.indexOf(s),1);G.score+=20;G.ink=Math.min(maxInk(),G.ink+.1);emit('cut',s,x,y)}
+}
+function flyShots(dt){
+ if(G.strokes.length)cutShots(crosses(G.strokes,CFG.shotR)); // wet ink is a wall: no need to wait for the cast
+ for(const s of[...G.shots])if(G.state=='play'&&(s.t+=dt)>=s.T){
+  G.shots.splice(G.shots.indexOf(s),1);if(s.k=='blob')addBlot(s.x,s.y);
+  emit('land',s);if(!(G.grace>0))hurt(s.e,1)}
+}
+// A tap just as a ring closes. Costs no ink, so it is what you do while the pen refills. One try per attack.
+// Returns 'hit', 'early' (that attack can no longer be tapped away) or '' when there is nothing under the finger.
+export function parry(x,y,try_=true){
+ if(G.state!='play')return'';
+ const u=.6/G.page.n,s=G.shots.find(s=>{const[a,b]=shotAt(s);return s.T-s.t<CFG.parry&&Math.hypot(a-x,b-y)<.13});
+ if(s){G.shots.splice(G.shots.indexOf(s),1);G.ink=Math.min(maxInk(),G.ink+CFG.parryShot);emit('parry',s.e,s.x,s.y,s);damage(s.e,CFG.parryHit,'clip');return'hit'}
+ const e=alive().filter(e=>e.wind>0&&!e.move?.shots&&!e.tapped&&!(e.trap>0)&&Math.abs(e.x-x)<e.w*u&&Math.abs(e.y-y)<e.h*u).sort((a,b)=>a.t-b.t)[0];
+ if(!e)return'';
+ if(e.t>CFG.parry){if(try_){e.tapped=true;emit('early',e)}return'early'}
+ if(e.move)e.nth=(e.nth||0)+1;
+ e.wind=0;e.warned=false;e.t=e.T;G.ink=Math.min(maxInk(),G.ink+CFG.parryInk);G.grace=Math.max(G.grace,CFG.parry+150);emit('parry',e,e.x,e.y);return'hit'; // the breather lets a finger reach a second attacker
+}
 function attack(e){
- if(e.kind!='blot'&&G.grace>0){e.t=G.grace;return} // never two hits on top of each other
- e.atk=1;e.t=e.T;e.wind=0;
+ const m=e.move;
+ if(e.kind!='blot'&&!m?.shots&&G.grace>0){e.t=G.grace;return} // never two hits on top of each other
+ e.atk=1;e.t=e.T;e.wind=0;e.warned=false;
+ if(m){e.aimed=aim(e);e.nth=(e.nth||0)+1;e.did=m.k;emit('strike',e);if(m.shots)return launch(e)}
  if(e.kind=='blot'){addBlot();G.ink=Math.max(0,G.ink-.8);return emit('toast','Blotto drank your ink!')}
- if(e.kind=='boss_spill')addBlot();
+ if(m?.k=='slap')addBlot();if(m?.k=='flood')for(let i=0;i<3;i++)addBlot();
  if(e.kind=='puffer'){e.dead=true;e.dt=0;e.puff=1} // bursts once: no kill reward
- hurt(e,KINDS[e.kind].atk||1);
+ hurt(e,m?.atk||KINDS[e.kind].atk||1);
 }
 // cells a monster is standing on, for movers looking for room
 const taken=(c,r,self)=>alive().some(o=>o!==self&&r>=o.r&&r<o.r+o.h&&(o.kind=='shark'?c>=Math.floor(o.x*G.page.n-o.w/2+.01)&&c<Math.ceil(o.x*G.page.n+o.w/2-.01):c>=o.c&&c<o.c+o.w));
@@ -129,8 +186,19 @@ function rubOut(x0,y0,x1,y1){
   else out.push(...bits.filter(b=>b.length>1))}
  G.strokes=out;
 }
+// between attacks a boss goes somewhere else, each in its own way; never while it winds up, so the ringed spot stays put
+function roam(e,dt){
+ if(e.mv>0||e.wind>0||e.t<warning(e)+ROAM[e.kind].ms+300||(e.rest=(e.rest??1200)-dt)>0)return;
+ const R=ROAM[e.kind],m=G.page.n-e.w,cols=[.25,m/2,m-.25],rows=[0,m/2,m];e.rest=R.rest*(e.angry?.6:1); // a quarter square in, or the art leaves the screen
+ const free=([c,r])=>Math.abs(c-e.c)+Math.abs(r-e.r)>.1&&!alive().some(o=>o!==e&&o.c<c+e.w-.3&&c<o.c+o.w-.3&&o.r<r+e.h-.3&&r<o.r+o.h-.3),
+  spots=rows.flatMap(r=>cols.map(c=>[c,r])).filter(free),
+  by=R.near?([c,r])=>Math.abs(c-e.c)+Math.abs(r-e.r)<=1:R.row?([,r])=>Math.abs(r-e.r)<.1:()=>true,near=spots.filter(by),to=near.length&&G.rand()<.8?near:spots;
+ if(!to.length)return;
+ e.from=[e.x,e.y];[e.c,e.r]=to[Math.floor(G.rand()*to.length)];e.mv=R.ms;emit('hop',e);
+}
 function behave(e,dt){
  const n=G.page.n;
+ if(boss(e))roam(e,dt);
  switch(e.kind){
   case'jelly':if((e.beat=(e.beat||0)+dt)>2800){e.beat=0;
     const free=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>[e.c+a,e.r+b]).filter(([c,r])=>c>=0&&r>=0&&c<n&&r<n&&!taken(c,r,e));
@@ -139,23 +207,28 @@ function behave(e,dt){
     const sick=alive().filter(o=>near(e,o)&&o.hp<o.max);
     if(sick.length){e.heal=1;for(const o of sick)o.hp=Math.min(o.max,o.hp+1)}}break;
   case'mug':if((e.beat=(e.beat||0)+dt)>(e.hide?3000:2000)){e.beat=0;e.hide=!e.hide}break;
-  case'boss_eyes':if((e.beat=(e.beat||0)+dt)>3500){e.beat=0;e.open=1-e.open}break;
+  case'boss_eyes':if(!(e.wind>0)&&(e.beat=(e.beat||0)+dt)>3500){e.beat=0;e.open=1-e.open}break;
   case'shark':swim(e,dt);break;
   case'fish':{const p=G.page.es[e.pair];
     if(!e.angry&&p?.dead&&p.dt>1500){e.angry=true;e.T/=2;e.t=Math.min(e.t,e.T)}}break;
  }
 }
 function monsters(dt){
- const rate=1-.15*sticker('nap');
+ const rate=1-.15*sticker('nap');let busy=G.page.es.filter(e=>!e.dead&&e.wind>0&&!boss(e)).length;
  for(const e of G.page.es){
   if(G.state!='play')return;if(e.dead)continue;
   e.wet=Math.max(0,e.wet-dt);e.burn=Math.max(0,e.burn-dt);
   if(!(e.trap>0))e.worn=Math.max(0,(e.worn||0)-dt/9000); // it forgets, slowly
-  if(e.kind=='crab'||e.kind=='boss_claw'){e.down=e.trap>0?GUARD_DOWN:Math.max(0,(e.down||0)-dt);e.guard=!(e.trap>0)&&!e.down}
+  if(e.kind=='crab'||e.kind=='boss_claw'){e.down=e.trap>0?GUARD_DOWN:Math.max(0,(e.down||0)-dt);e.guard=!(e.trap>0)&&!(e.daze>0)&&!e.down}
+  if(e.daze>0){e.daze=Math.max(0,e.daze-dt);continue}
   if(e.trap>0){e.trap=Math.max(0,e.trap-dt);continue} // trapped: all its clocks stop
   if(e.kind=='ghost'&&!e.bubble&&(e.regrow-=dt)<=0)e.bubble=true;
   behave(e,dt);
-  e.t-=dt*rate;e.wind=Math.max(0,Math.min(1,1-e.t/CFG.wind));
+  if(boss(e)&&!e.angry&&e.hp<=e.max/2){e.angry=true;e.T*=.8;emit('rage',e)}
+  e.t-=dt*rate;
+  if(e.t>warning(e))e.warned=false;
+  else if(!e.warned){if(!boss(e)&&e.kind!='puffer'&&busy>=CFG.windMax)e.t=CFG.wind+1;else{busy++;windUp(e)}} // the rest wait their turn
+  e.wind=Math.max(0,Math.min(1,1-e.t/warning(e)));
   if(e.kind=='puffer')e.puff=Math.max(0,Math.min(1,1-e.t/e.T));
   if(e.t<=0)attack(e);
  }
@@ -181,15 +254,19 @@ function cleared(){
 }
 function nextPage(){
  G.wave++;G.page=G.next;G.next=genWave(G.wave+1,G.seed);
- Object.assign(G,{state:'play',turn:0,strokes:[],cur:null,aid:null,idle:null,blots:[]});
+ Object.assign(G,{state:'play',turn:0,strokes:[],cur:null,aid:null,idle:null,blots:[],shots:[]});
  emit('wave',G.page);emit('toast',G.page.boss?`Page ${G.wave}: ${KINDS[G.page.es[0].kind].n}!`:`Page ${G.wave}`);
 }
 export function update(dt){
  if(!G.page||G.state=='menu'||G.state=='pause')return;
  const n=G.page.n,glide=Math.min(1,dt/180);
  for(const e of G.page.es){
-  e.fl=Math.max(0,e.fl-dt/250);e.atk=Math.max(0,e.atk-dt/400);e.heal=Math.max(0,e.heal-dt/800);
-  if(e.dead)e.dt+=dt;else if(e.kind!='shark'){e.x+=((e.c+e.w/2)/n-e.x)*glide;e.y+=((e.r+e.h/2)/n-e.y)*glide}
+  e.fl=Math.max(0,e.fl-dt/250);e.atk=Math.max(0,e.atk-dt/(boss(e)?900:450));e.heal=Math.max(0,e.heal-dt/800);
+  if(e.dead)e.dt+=dt;
+  else if(e.mv>0){ // she dives and comes up elsewhere, the others cross the page
+   e.mv=Math.max(0,e.mv-dt);const k=1-e.mv/ROAM[e.kind].ms,u=e.kind=='boss_spill'?+(k>=.5):k*k*(3-2*k);
+   e.x=e.from[0]+((e.c+e.w/2)/n-e.from[0])*u;e.y=e.from[1]+((e.r+e.h/2)/n-e.from[1])*u;if(!e.mv)emit('hopped',e)}
+  else if(e.kind!='shark'){e.x+=((e.c+e.w/2)/n-e.x)*glide;e.y+=((e.r+e.h/2)/n-e.y)*glide}
  }
  G.hurt=Math.max(0,G.hurt-dt/700);G.shk=Math.max(0,G.shk-dt/450);
  if(G.state=='over'||G.state=='pick')return;
@@ -200,6 +277,7 @@ export function update(dt){
  for(const b of G.blots)b.t-=dt;G.blots=G.blots.filter(b=>b.t>0);
  if(settings.auto&&G.idle!=null&&G.aid==null&&(G.idle-=dt)<=0)cast();
  updateSpells(dt);
+ flyShots(dt);
  monsters(dt);
  if(G.state=='play'&&!alive().length&&(G.clearT+=dt)>500)cleared(); // let the last pop be seen
 }

@@ -89,6 +89,16 @@ const DRAW={
   paint(c,star(x,y,r*.46*s,r*.29*s,9,-spin,e.j.slice(40)),PAL.yellow,.008);
   if(s>.2&&!e.quiet)word(c,V,'BOOM',x,y,r*V.S*.46*s,PAL.white)},
 
+ // a monster got you: three rakes across the spot it stands on
+ scratch(c,e){const t=e.t,{x,y}=e,r=e.r||.17,in_=out(seg(t,0,110)),thin=1-seg(t,300,e.dur);if(thin<=0)return;
+  for(const d of[-1,0,1]){const ox=d*r*.52,len=r*(d?1:1.3),pts=Array.from({length:12},(_,i)=>{const f=i/11*in_;return[x+ox+r*.35-f*r*.7+Math.sin(f*3)*r*.12,y-len+f*len*2]});
+   ribbon(c,pts,f=>r*.3*thin*Math.sin(Math.PI*clamp(f*.9+.05,0,1)),e.j,PAL.white,0);ribbon(c,pts,f=>r*.2*thin*Math.sin(Math.PI*clamp(f*.9+.05,0,1)),e.j,PAL.red,PAL.redD)}},
+
+ // blocked in time: a paper star punches outward with a ring of ink drops
+ parry(c,e){const t=e.t,{x,y}=e,s=spring(seg(t,0,140))*(1-out(seg(t,300,e.dur)));if(s<=0)return;
+  sticker(c,star(x,y,.15*s,.085*s,10,.2),PAL.green,.06*s);paint(c,star(x,y,.085*s,.045*s,10,.5),PAL.white,0);
+  const k=out(seg(t,60,360));for(let i=0;i<8;i++){const a=i*.785,q=.12+.12*k;paint(c,ring(x+Math.cos(a)*q,y+Math.sin(a)*q,.017*s,8),PAL.sky,.006)}},
+
  beam(c,e){const t=e.t,a=e.a,b=e.b,line=resample([a,b],.035);
   if(t<90){const k=out(seg(t,0,90));c.setLineDash([.035,.025]);path(c,[a,[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]]);c.strokeStyle=PAL.ink;c.lineWidth=.012;c.stroke();c.setLineDash([]);return}
   const grow=spring(seg(t,90,190)),thin=1-out(seg(t,420,e.dur)),w=e.w*grow*thin;if(w<=.003)return;
@@ -156,6 +166,7 @@ const DRAW={
   for(let i=2;i<P.length;i+=5){const q=ring(P[i][0]+e.j[i%64]*.028,P[i][1]+e.j[(i+9)%64]*.028+seg(e.t,200,e.dur)*.03,w*.2,8);paint(c,q,PAL.sky,.006)}},
 };
 
+export{paint,path,marker,ribbon,star,ring,sticker,word,seg,out,spring}; // the kit, for js/art/moves.js
 function layer(c,V,under){
  c.save();c.translate(V.bx,V.by);c.scale(V.S,V.S);c.lineJoin=c.lineCap='round';
  for(const e of E)if(!!UNDER[e.kind]===under&&e.t>=0&&DRAW[e.kind]){c.save();DRAW[e.kind](c,e,V);c.restore()}

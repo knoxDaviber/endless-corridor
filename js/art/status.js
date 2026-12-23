@@ -11,6 +11,7 @@ function sticker(ctx,P,fill,shadow,w=.03){ctx.lineJoin=ctx.lineCap='round';ctx.l
  ctx.strokeStyle='#fff';ctx.stroke(P);ctx.fillStyle=fill;ctx.fill(P);ctx.strokeStyle=PAL.ink;ctx.lineWidth=w;ctx.stroke(P)}
 const sharp=pts=>trace(pts.map(p=>[p[0],p[1],1]));
 const BURST=sharp(Array.from({length:18},(_,i)=>{const r=i%2?.155:.215,a=i*TAU/18;return[r*Math.cos(a),r*Math.sin(a)]}));
+const STAR=sharp(Array.from({length:10},(_,i)=>{const r=i%2?.055:.13,a=i*TAU/10-1.5708;return[r*Math.cos(a),r*Math.sin(a)]}));
 const BANG=trace([[-.042,-.11],[0,-.13],[.042,-.11],[.018,.035,1],[-.018,.035,1]]),BANGDOT=trace(oval(.031,.031,8,0,.095));
 const FLAME=trace([[.01,-.18,1],[.05,-.08],[.095,-.015],[.08,.065],[0,.1],[-.08,.065],[-.095,-.01],[-.06,-.07],[-.058,-.125,1],[-.02,-.06]]);
 const DRIP=trace([[0,-.08,1],[.044,0],[.03,.042],[0,.055],[-.03,.042],[-.044,0]]);
@@ -66,7 +67,9 @@ export function statusOver(ctx,e,now,o={}){
   ctx.save();ctx.translate(0,h*.5-.03-.046*(z-1));ctx.scale(z,z);
   if(max>6){const len=w>1?.8:.56,k=hp?Math.max(1,Math.round(hp/max*32))/32:0;put(ctx,bit('bar'+k+'/'+w+shadow,R,len+.14,.22,x=>paintBar(x,len,k,shadow)))}
   else put(ctx,bit('pips'+max+'/'+hp+shadow,R,max*.0925+.08,.18,x=>paintPips(x,max,hp,shadow)));ctx.restore()}
- if(e.wind>0){const s=back(calm?1:Math.min(1,e.wind*4))*big*.75;
+ if(e.daze>0){const D=bit('daze'+shadow,Math.round(res*big),.4,.4,x=>sticker(x,STAR,PAL.yellow,shadow,.026)),k=Math.min(1,e.daze/200);
+  for(let i=0;i<4;i++){const a=t/330+i*TAU/4;ctx.save();ctx.translate(Math.cos(a)*.42*w,-h*.42+Math.sin(a)*.09*h);const z=k*big*(.75+.2*Math.sin(a));ctx.scale(z,z);put(ctx,D);ctx.restore()}}
+ if(e.wind>0&&!e.move?.shots){const s=back(calm?1:Math.min(1,e.wind*4))*big*(.85+.3*e.wind);
   ctx.save();ctx.translate(away*(w/2-.07),-h/2-.02);ctx.scale(s,s);ctx.rotate(away*.14+(calm?0:Math.sin(now/70)*.07*e.wind));put(ctx,bit('bang'+shadow,Math.round(res*big),.54,.54,x=>paintBang(x,shadow)));ctx.restore()}}
 
 // Death: the picture tears into four jagged scraps that hop, spin, fall and shrink away.

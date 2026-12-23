@@ -11,6 +11,12 @@ const named={cast:()=>{tone(300,.25,'sawtooth',.15,900);noise(.15,.15,3000)},per
  learn:()=>[523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,.2,'triangle',.18),i*90)),clear:()=>[392,523,659].forEach((f,i)=>setTimeout(()=>tone(f,.15,'square',.1),i*70)),draw:()=>{const n=performance.now();if(n-dT>60){dT=n;tone(700+Math.random()*100,.04,'sine',.04)}}};
 // Placeholders for the new events, until real recordings exist
 Object.assign(named,{slash:named.cast,boom:()=>{noise(.45,.4,500);tone(70,.4,'sine',.35,30)},trap:named.frost,spark:named.bolt,master:named.sun,turn:()=>{noise(.5,.25,3500);setTimeout(()=>noise(.25,.2,1800),320)},slap:()=>noise(.12,.35,900),found:named.learn,pick:named.learn,stamp:()=>{noise(.08,.35,700);tone(180,.12,'square',.1)},over:()=>[392,330,262].forEach((f,i)=>setTimeout(()=>tone(f,.3,'triangle',.16),i*160))});
+// Attacks. A warning climbs and a strike drops, so ears learn them too
+Object.assign(named,{warn:()=>{tone(330,.12,'triangle',.16,440);setTimeout(()=>tone(494,.16,'triangle',.18,620),120)},tell:()=>{tone(70,.9,'sawtooth',.16,150);[0,260,480,660,800].forEach((t,i)=>setTimeout(()=>tone(160+i*45,.09,'square',.11),t))},
+ throw:()=>{tone(260,.3,'sine',.2,900);noise(.2,.12,2500)},snip:()=>{tone(1200,.07,'triangle',.18,1900);noise(.06,.15,7000)},parry:()=>{tone(740,.08,'square',.14);tone(1480,.3,'triangle',.22);noise(.05,.3,6000)},early:()=>tone(240,.14,'square',.09,150),
+ stop:()=>[523,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.16,'triangle',.2),i*65)),rage:()=>{tone(95,.8,'sawtooth',.28,48);tone(140,.7,'square',.12,60);noise(.6,.25,700)},hop:()=>tone(190,.14,'sine',.13,330),thud:()=>{tone(75,.25,'sine',.35,35);noise(.15,.25,350)},
+ glare:()=>{tone(1500,.6,'sawtooth',.18,160);noise(.4,.2,4000)},slam:named.quake,hook:()=>{noise(.12,.4,900);tone(90,.35,'sine',.4,35)},bite:()=>{noise(.07,.45,3000);tone(140,.2,'square',.25,60)},slap:()=>{noise(.1,.45,2200);tone(220,.18,'sine',.25,70)},flood:()=>{noise(.9,.35,900);tone(120,.8,'sine',.2,50)}});
+for(const k of['bubble','shell','tooth','blob'])named[k]=()=>{tone(420,.12,'sine',.16,760);setTimeout(()=>tone(520,.12,'sine',.14,900),170)};
 // Placeholder sounds: any unknown name plays a short blip until real recordings exist.
 export const sfx=new Proxy(named,{get:(o,k)=>o[k]||(()=>tone(440+(String(k).length*37)%300,.08,'triangle',.1))});
 // Music: one loop per place, on its own gain so the Sound switch leaves it alone. Numbers are loop lengths in seconds.
