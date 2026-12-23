@@ -1,6 +1,6 @@
 # Handover
 
-**Status (2026-12-23):** art fixes from both judge rounds are in and checked in the browser, on local branch `sketchbook-overhaul` (not pushed; `main` and the live game are unchanged). Spec and file contracts: `docs/DESIGN.md`.
+**Status (2026-12-23):** the sketchbook overhaul is merged to `main`, which publishes the game on GitHub Pages. Spec and file contracts: `docs/DESIGN.md`.
 
 ## Done
 - 16 characters, drawing-is-a-spell grammar, 18 stickers, 4 bosses, 4 chapters with corridors, page turn, UI, tutorial, Doodlebook, own font, icons, logo, mascot, music. Sound effects are placeholders.
@@ -25,10 +25,9 @@
 - The Music switch now works with Sound off; music dips on pause and stops when the tab is hidden.
 
 ## Next
-1. Play a full run on a real phone. Nobody has yet; only emulated sizes were tested. Share is untested too.
-2. Merge to `main`, which publishes the game (`.github/workflows/pages.yml` deploys on every push to `main`).
+1. Play a full run on a real phone. Nobody has yet; only emulated sizes were tested. Watch: drawing with a thumb, music against effects on the phone speaker, the Share button.
+2. Real sound effects.
 
 ## Open decisions
-- Commits already on the public repo carry a non-noreply email; removing it means rewriting history and a force push. This repo now commits with the noreply address.
-- Real sound effects: later.
+- Old public history: rewrite it (needs a force push) or leave it.
 - YuE2 is CC BY-NC: replace the music before selling the game.
