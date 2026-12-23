@@ -1,6 +1,6 @@
 # Handover
 
-**Status (2026-12-23):** live on GitHub Pages: the overhaul and the bosses round. Committed here but **not published**: the tutorial that stops time, the wider tap window and real sound effects. Spec and file contracts: `docs/DESIGN.md`.
+**Status (2026-12-23):** live on GitHub Pages: the overhaul, the bosses round, the tutorial that stops time, the wider tap window and real sound effects. Spec and file contracts: `docs/DESIGN.md`.
 
 ## Newest: tutorial that stops time (2026-12-23)
 - 17 lessons (`js/lessons.js`): the page freezes under a sheet of tracing paper, Nib asks for one action, only that action counts. Players who saw the old tips skip the lessons with the same names; Settings has "Play the tutorial again".
