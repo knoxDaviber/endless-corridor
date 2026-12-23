@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en" data-dev><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>World</title>
+<style>
+html,body{height:100%;margin:0;background:#33231a;color:#fbeeb8;font:12px sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column}
+#top{height:40px;display:flex;align-items:center;padding:0 8px;gap:12px;white-space:nowrap}
+#stage{flex:1;position:relative;min-height:0}
+#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#ctl{height:96px;overflow:auto;display:flex;flex-wrap:wrap;align-content:flex-start;gap:3px;padding:4px}
+button{font:inherit;border:0;border-radius:4px;padding:5px 7px;background:#fff;color:#33231a}button.on{background:#8fd02e}
+#turn{flex:1;min-width:140px}
+#snap{position:absolute;inset:0;margin:auto;max-width:92%;max-height:92%;display:none;outline:3px solid #fff}
+</style></head><body>
+<div id="top"><span id="info"></span><span id="time"></span></div>
+<div id="stage"><canvas id="c"></canvas><img id="snap" alt="share picture"></div>
+<div id="ctl"></div>
+<!-- Query: ?w=wave &th=0..3 paper &nt=0..3 next paper &turn=.4 hold the page turn &show=ink,blot,shield,hurt,crit,guide,calm,drawing &hold=1 -->
+<script type="module">
+import {G,V,settings,maxInk} from '../js/state.js';
+import {CFG} from '../js/config.js';
+import {THEMES} from '../js/art/palette.js';
+import {newGame,damage,alive} from '../js/combat.js';
+import {genWave} from '../js/waves.js';
+import {emit} from '../js/bus.js';
+import {step} from '../js/main.js';
+import {cv,draw,resize,snapshot} from '../js/render.js';
+import {camera,corridor,canvas,SCENES} from '../js/art/paper.js';
+
+const q=new URLSearchParams(location.search),$=id=>document.getElementById(id),show=new Set((q.get('show')||'').split(','));
+let hold=!!q.get('hold'),wave=+q.get('w')||6,th=q.get('th'),nt=q.get('nt'),ms=[];
+if(show.has('calm'))settings.calm=true;
+const wobble=(n,f)=>Array.from({length:n},(_,i)=>f(i/(n-1)));
+const SAMPLE=()=>[wobble(40,t=>[.12+.62*t,.8-.5*t+.05*Math.sin(t*9)]),wobble(40,t=>[.66+.17*Math.cos(t*6.6),.33+.14*Math.sin(t*6.6)])];
+function set(){
+ newGame({seed:7});
+ G.wave=wave;G.page=genWave(wave,7);G.next=genWave(wave+1,7);
+ if(th!=null){G.page.theme=THEMES[+th];G.next.theme=THEMES[+(nt??th)]}else if(nt!=null)G.next.theme=THEMES[+nt];
+ $('info').textContent=`wave ${wave} · ${G.page.theme.k}`}
+function turnAt(t){
+ if(G.state!='turn'){G.last=SAMPLE();for(const e of G.page.es){e.dead=true;e.dt=900}G.strokes=[];G.state='turn'}
+ G.turn=t;$('turn').value=t}
+function ev(k){
+ const es=alive(),e=es[Math.random()*es.length|0];
+ if(k=='hit'&&e)damage(e,1.2,'line');
+ if(k=='crit'&&e){e.wind=1;damage(e,.9,'line')}
+ if(k=='block'&&e)emit('hit',e,0,'line',false);
+ if(k=='hurt'){G.hurt=1;G.shk=1}
+ if(k=='shield')G.sh=(G.sh+1)%3;
+ if(k=='blot')G.blots.push({x:.2+.6*Math.random(),y:.2+.6*Math.random(),r:.13,t:5200});
+ if(k=='guide')G.guide=G.guide?null:{strokes:[wobble(30,t=>[.15+.7*t,.55+.18*Math.sin(t*6.28)])]};
+ if(k=='drawing'){G.strokes=SAMPLE();G.idle=CFG.idle*.35;hold=true}
+ if(k=='ink'){G.strokes=SAMPLE();G.aid=1;G.look=G.strokes[1].at(-1);hold=true}}
+
+// controls
+const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>f(b);$('ctl').append(b);return b};
+btn('wave -',()=>{wave=Math.max(1,wave-1);set()});btn('wave +',()=>{wave++;set()});
+THEMES.forEach((t,i)=>btn(t.k,()=>{th=i;nt=null;set()}));
+btn('next paper',()=>{nt=((+(nt??th??0))+1)%4;th??=0;G.next.theme=THEMES[nt]});
+for(const k of['hit','crit','block','hurt','shield','blot','guide','ink','drawing'])btn(k,()=>ev(k));
+btn('turn ▶',()=>{set();turnAt(0);hold=false});btn('over',()=>{G.state='over'});btn('menu',()=>{G.state='menu'});
+btn('share',()=>{const s=$('snap');if(s.style.display=='block'){s.style.display='none';return}s.src=snapshot(720).toDataURL();s.style.display='block'});
+btn('calm',b=>{b.classList.toggle('on',settings.calm=!settings.calm);resize()});
+btn('hold',b=>b.classList.toggle('on',hold=!hold));
+btn('bench',()=>{$('time').textContent=bench()});btn('check',()=>{$('time').textContent=check()});
+btn('reset',()=>{hold=false;G.guide=null;set()});
+const sl=document.createElement('input');Object.assign(sl,{type:'range',id:'turn',min:0,max:1,step:.01,value:0});sl.oninput=()=>{hold=true;turnAt(+sl.value)};$('ctl').append(sl);
+
+// a simple pen, until js/input.js is in use
+const pt=e=>{const r=cv.getBoundingClientRect();return[Math.max(0,Math.min(1,(e.clientX-r.left-V.bx)/V.S)),Math.max(0,Math.min(1,(e.clientY-r.top-V.by)/V.S))]};
+cv.onpointerdown=e=>{if(G.state!='play')return;cv.setPointerCapture(e.pointerId);hold=false;G.aid=e.pointerId;G.idle=null;G.cur=[pt(e)];G.strokes.push(G.cur);G.look=G.cur[0];G.ink-=CFG.ink.min};
+cv.onpointermove=e=>{G.look=pt(e);if(e.pointerId!==G.aid||!G.cur||G.ink<=0)return;const p=pt(e),l=G.cur.at(-1),d=Math.hypot(p[0]-l[0],p[1]-l[1]);if(d<.004)return;G.ink-=d;G.cur.push(p)};
+cv.onpointerup=cv.onpointercancel=()=>{G.aid=null;G.cur=null;if(G.strokes.length)G.idle=CFG.idle};
+
+// frame time of everything main.js and render.js do, forced to finish on the GPU
+function bench(n=60){const x=cv.getContext('2d'),t0=performance.now(),now=t0;for(let i=0;i<n;i++)draw(now+i*16,16);x.getImageData(0,0,1,1);
+ const all=(performance.now()-t0)/n,es=G.page.es,keep=es.splice(0),t1=performance.now();for(let i=0;i<n;i++)draw(now+i*16,16);x.getImageData(0,0,1,1);const bare=(performance.now()-t1)/n;es.push(...keep);
+ return`bench: ${all.toFixed(2)} ms a frame · ${bare.toFixed(2)} without monsters · ${V.W}x${V.H}@${V.dpr}`}
+function frame(now){
+ const a=performance.now();step(now,hold);ms.push(performance.now()-a);
+ if(ms.length>=40){$('time').textContent=`${(ms.reduce((s,v)=>s+v,0)/ms.length).toFixed(2)} ms js · max ${Math.max(...ms).toFixed(1)}`;ms=[]}
+ requestAnimationFrame(frame)}
+// self-check: a walk of 3 layers must end on the picture it started from, or the page turn jumps
+function check(){const cam=camera(V.W,V.H,V.by,V.S),shot=(k,p)=>{const[a,c]=canvas(V.W,V.H,1);corridor(c,k,cam,p);SCENES[k].bits(c,cam,p,5000);return c.getImageData(0,0,a.width,a.height).data};
+ return THEMES.map(({k})=>{const a=shot(k,0),b=shot(k,3);let n=0;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>30)n++;
+  const share=n/(a.length/4);console.assert(share<.002,`${k}: corridor does not loop, ${(share*100).toFixed(2)}% of pixels differ`);return`${k} ${share<.002?'ok':'FAIL'} ${(share*100).toFixed(2)}%`}).join(' · ')}
+set();
+for(const k of show)if(k&&k!='calm'&&k!='hurt')ev(k);
+if(show.has('hurt'))G.hurt=.75;
+if(q.get('turn'))turnAt(+q.get('turn')),hold=true;
+requestAnimationFrame(frame);
+window.dev={G,V,ev,set,turnAt,bench,check,go:(o={})=>{({wave=wave,th=th,nt=null,hold=hold}=o);set()},hold:v=>hold=v};
+</script></body></html>

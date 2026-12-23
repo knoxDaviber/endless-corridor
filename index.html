@@ -1,14 +1,41 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="dark"><meta name="theme-color" content="#14121c">
+<meta name="color-scheme" content="light"><meta name="theme-color" content="#f6d978">
 <title>Endless Corridor</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/style.css"></head><body>
 <div id="app">
- <div id="hud"><button id="pause" aria-label="Pause">❚❚</button><span id="wv"></span><span id="hp"></span><div id="inkw"><div id="ink"></div></div></div>
- <div id="stage"><canvas id="c"></canvas><div id="toast"></div><div id="ov"></div></div>
- <div id="ctl"><button id="clear">Clear</button><button id="cast">Cast</button></div>
- <div id="skills"></div>
+ <header id="top">
+  <div class="r1">
+   <div id="hearts" class="cut white" role="img" aria-label="Hearts"></div>
+   <div id="pageTab" class="cut cream"><small>Page</small><b id="wv">1</b></div>
+   <div id="scorebox"><b id="score" aria-label="Score">0</b><span id="combo" class="cut orange" hidden></span></div>
+   <button id="pause" class="btn white" aria-label="Pause"></button>
+  </div>
+  <ul id="stk" aria-label="Your stickers"></ul>
+ </header>
+ <main id="stage">
+  <canvas id="c" aria-label="Game page. Draw on it to cast spells."></canvas>
+  <div id="boss" hidden><b id="bossn"></b><div class="hpbar"><i id="bossf"></i></div></div>
+  <div id="nib" hidden><canvas id="nibc" aria-hidden="true"></canvas>
+   <div class="bubble"><p id="say" role="status"></p><button id="notips" class="link" hidden>No more tips</button><button id="skiptip" class="btn white" aria-label="Skip this tip">&times;</button></div></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+ </main>
+ <footer id="bar">
+  <div id="ink" role="meter" aria-label="Ink" aria-valuemin="0">
+   <svg class="nibtip" viewBox="0 0 26 24" aria-hidden="true"><path d="M25 3 3 12l22 9z" fill="var(--yellow)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/><path d="M3 12h11" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/></svg>
+   <div class="barrel"><i id="inkf"></i><i id="inkc"></i><span id="ticks"></span></div>
+   <i class="cap"></i>
+  </div>
+  <div class="acts">
+   <button id="clear" class="btn pink" aria-label="Erase drawing"></button>
+   <button id="cast" class="btn yellow"><i class="fill"></i><span class="lbl">Cast!</span><em id="pv" hidden></em></button>
+   <button class="btn cream stamp" data-i="0"><canvas></canvas><i>1</i></button>
+   <button class="btn cream stamp" data-i="1"><canvas></canvas><i>2</i></button>
+  </div>
+ </footer>
 </div>
+<div id="ov" hidden></div>
 <script type="module" src="js/main.js"></script>
 </body></html>

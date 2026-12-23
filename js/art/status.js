@@ -3,6 +3,7 @@
 import {PAL} from './palette.js';
 import {trace,oval} from './puppet.js';
 import {settings} from '../state.js';
+import {KINDS} from '../config.js';
 const TAU=6.2832;
 // a paper sticker: shadow, white border, flat fill, ink
 function sticker(ctx,P,fill,shadow,w=.03){ctx.lineJoin=ctx.lineCap='round';ctx.lineWidth=w+.065;
@@ -14,10 +15,12 @@ const BANG=trace([[-.042,-.11],[0,-.13],[.042,-.11],[.018,.035,1],[-.018,.035,1]
 const FLAME=trace([[.01,-.18,1],[.05,-.08],[.095,-.015],[.08,.065],[0,.1],[-.08,.065],[-.095,-.01],[-.06,-.07],[-.058,-.125,1],[-.02,-.06]]);
 const DRIP=trace([[0,-.08,1],[.044,0],[.03,.042],[0,.055],[-.03,.042],[-.044,0]]);
 const PLASTER=trace([[-.12,-.03],[-.095,-.058],[.095,-.058],[.12,-.03],[.12,.03],[.095,.058],[-.095,.058],[-.12,.03]]),PAD=sharp([[-.04,-.052],[.04,-.052],[.04,.052],[-.04,.052]]);
-// the scribble: a loose pen lasso wound round the tummy, clear of the face; unit space, three boils
-const LOOPS=[0,1,2].map(v=>{const p=new Path2D();for(let i=0;i<=80;i++){const a=i/80*TAU*2.25+v,j=1+.07*Math.sin(i*.55+v*2.1),x=Math.cos(a)*.47*j,y=(i/80-.5)*.17+Math.sin(a)*.105*j+Math.cos(a)*.04;i?p.lineTo(x,y):p.moveTo(x,y)}return p});
-const fitted=new Map();
-function loop(v,w,h){const k=v+'/'+w+'/'+h;let p=fitted.get(k);if(!p){p=new Path2D();p.addPath(LOOPS[v],new DOMMatrix([w,0,0,h,0,0]));fitted.set(k,p)}return p}
+// the scribble: a pen lasso round the lower third, one per cell of width so wide bodies stay visible.
+// Each strand is the near half of a loop; the ends curl up and vanish behind the body.
+function lasso(v,w){const p=new Path2D(),rx=w>1?.34:.44;
+ for(let n=0;n<w;n++)for(let s=0;s<2;s++){const cx=n-(w-1)/2,dir=s?-1:1;
+  for(let i=0;i<=28;i++){const a=-.6+i/28*(Math.PI+1.2),j=1+.05*Math.sin(i*.7+v*2.1+s*3+n),x=cx+Math.cos(a)*rx*j,y=(s-.5)*.085+Math.sin(a)*.085*j+Math.cos(a)*.035*dir+Math.sin(v*2.1+s)*.008;i?p.lineTo(x,y):p.moveTo(x,y)}}
+ return p}
 const back=k=>{const c=k-1;return 1+2.7*c*c*c+1.7*c*c}; // overshoot
 
 // each sticker is painted once per size and reused, so a busy page costs a few drawImage calls
@@ -27,12 +30,18 @@ function bit(key,res,w,h,paint){const k=key+'@'+res;let b=bits.get(k);if(b)retur
  b={c,w:c.width/res,h:c.height/res};bits.set(k,b);if(bits.size>240)bits.delete(bits.keys().next().value);return b}
 const put=(ctx,b)=>ctx.drawImage(b.c,-b.w/2,-b.h/2,b.w,b.h);
 
-function paintPips(ctx,max,hp,per,rows,r,shadow){const d=r*2.5,full=new Path2D(),empty=new Path2D(),all=new Path2D(),shine=new Path2D();
- for(let i=0;i<max;i++){const row=i/per|0,n=Math.min(per,max-row*per),x=(i%per-(n-1)/2)*d,y=(row-(rows-1)/2)*d,p=i<hp?full:empty;
-  for(const q of[all,p]){q.moveTo(x+r,y);q.arc(x,y,r,0,TAU)}if(i<hp){shine.moveTo(x-r*.3+r*.24,y-r*.32);shine.arc(x-r*.3,y-r*.32,r*.24,0,TAU)}}
+function paintPips(ctx,max,hp,shadow){const r=.037,d=r*2.5,full=new Path2D(),empty=new Path2D(),all=new Path2D(),shine=new Path2D();
+ for(let i=0;i<max;i++){const x=(i-(max-1)/2)*d,p=i<hp?full:empty;
+  for(const q of[all,p]){q.moveTo(x+r,0);q.arc(x,0,r,0,TAU)}if(i<hp){shine.moveTo(x-r*.3+r*.24,-r*.32);shine.arc(x-r*.3,-r*.32,r*.24,0,TAU)}}
  ctx.save();ctx.translate(.012,.018);ctx.strokeStyle=shadow;ctx.lineWidth=.045;ctx.stroke(all);ctx.restore();
  ctx.strokeStyle='#fff';ctx.lineWidth=.05;ctx.stroke(all);ctx.fillStyle='#fff';ctx.fill(empty);ctx.fillStyle=PAL.red;ctx.fill(full);ctx.fillStyle='#fff';ctx.fill(shine);
  ctx.strokeStyle=PAL.ink;ctx.lineWidth=.017;ctx.stroke(all)}
+// too many hits for pips: a pencil-drawn bar, coloured in by hand up to k
+function paintBar(ctx,len,k,shadow){const a=len/2,b=.046,P=trace([[-a,-b+.006,1],[-a*.3,-b-.004],[a*.4,-b+.004],[a,-b-.002,1],[a+.006,b,1],[a*.2,b+.006],[-a*.5,b-.003],[-a-.004,b+.002,1]]);
+ sticker(ctx,P,'#fff',shadow,.02);
+ const x=-a+len*k;ctx.save();ctx.clip(P);ctx.fillStyle=PAL.red;ctx.fill(sharp([[-a-.05,-.1],[x+.012,-.1],[x-.012,-.012],[x+.014,.014],[x-.008,.1],[-a-.05,.1]]));
+ ctx.strokeStyle=PAL.redD;ctx.lineWidth=.014;ctx.beginPath();for(let i=-a;i<x-.035;i+=.052){ctx.moveTo(i,.05);ctx.lineTo(i+.035,-.035)}ctx.stroke();ctx.restore();
+ ctx.strokeStyle=PAL.ink;ctx.lineWidth=.02;ctx.stroke(P)}
 function paintPlaster(x,shadow){sticker(x,PLASTER,PAL.cream,shadow,.024);x.fillStyle=PAL.pink;x.fill(PAD);
  x.fillStyle=PAL.ink;for(const[a,b]of[[-.085,-.02],[-.072,.025],[.085,.02],[.072,-.025]]){x.beginPath();x.arc(a,b,.01,0,TAU);x.fill()}}
 function paintDrip(x,shadow){sticker(x,DRIP,PAL.sky,shadow,.022);x.fillStyle='#fff';x.beginPath();x.arc(-.015,.012,.011,0,TAU);x.fill()}
@@ -41,35 +50,43 @@ function paintBang(x,shadow){sticker(x,BURST,PAL.red,shadow,.028);x.fillStyle='#
 
 export function statusOver(ctx,e,now,o={}){
  const w=e.w||1,h=e.h||1,big=w>1||h>1?1.4:1,T=o.theme,shadow=T?.shadow||PAL.shadow,calm=settings.calm,t=calm?0:now,id=e.id||0,
-  m=ctx.getTransform(),res=Math.round(Math.hypot(m.a,m.b));
- if(e.max>1&&e.hp<=e.max*.35){ctx.save();ctx.translate(-.25*w,-.17*h);ctx.rotate(-.55);ctx.scale(big,big);put(ctx,bit('plaster'+shadow,Math.round(res*big),.36,.24,x=>paintPlaster(x,shadow)));ctx.restore()}
- if(e.trap>0){const v=calm?0:Math.floor(now/125)%3,pen=T?.pen||'#2b4fc4',under=T?.k=='night'?T.ink:'#fff';ctx.save();ctx.translate(0,.22*h);
-  put(ctx,bit('loop'+v+w+h+pen,res,1.2*w,.62*h,x=>{const P=loop(v,w,h);x.strokeStyle=under;x.lineWidth=.072;x.stroke(P);x.strokeStyle=pen;x.lineWidth=.033;x.stroke(P)}));ctx.restore()}
+  m=ctx.getTransform(),res=Math.round(Math.hypot(m.a,m.b)),away=-(e.face||-1); // the side behind the monster
+ if(e.max>1&&e.hp<=e.max*.35){ctx.save();ctx.translate(away*.27*w,-h*(h>1?.3:.22));ctx.rotate(away*.55);ctx.scale(big,big);put(ctx,bit('plaster'+shadow,Math.round(res*big),.36,.24,x=>paintPlaster(x,shadow)));ctx.restore()}
+ if(e.trap>0){const v=calm?0:Math.floor(now/125)%3,pen=T?.pen||'#2b4fc4',under=T?.k=='night'?T.ink:'#fff';ctx.save();ctx.translate(0,h>1?.4*h:.3);
+  put(ctx,bit('lasso'+v+w+pen,res,w+.2,.4,x=>{const P=lasso(v,w);x.strokeStyle=under;x.lineWidth=.056;x.stroke(P);x.strokeStyle=pen;x.lineWidth=.026;x.stroke(P)}));ctx.restore()}
  if(e.wet>0){const d=bit('drip'+shadow,Math.round(res*big*1.3),.2,.24,x=>paintDrip(x,shadow));
   for(let i=0;i<3;i++){const k=calm?.3+i*.2:(now/800+i*.37+id*.13)%1,s=1.3*big*Math.min(1,k*5,(1-k)*3.5);if(s<.07)continue;
    ctx.save();ctx.translate((i-1)*.3*w+(i==1?.07:0),((i==1?-.3:-.1)+k*k*.42)*h);ctx.scale(s,s*(1+k*.35));put(ctx,d);ctx.restore()}}
  if(e.burn>0){const F=bit('flame'+shadow,Math.round(res*big*1.1),.32,.4,x=>paintFlame(x,shadow));
-  for(let i=0;i<3;i++){const f=Math.sin(t/85+i*2.4),g=Math.sin(t/57+i*1.3),s=big*(i==1?.85:1.1);
-   ctx.save();ctx.translate((i-1)*.37*w,(i==1?.37:.27)*h);ctx.rotate((i-1)*.2+g*.1);ctx.scale(s*(1-f*.1),s*(1+f*.18));ctx.translate(0,-.06);put(ctx,F);ctx.restore()}}
- if(e.max>1){const max=Math.round(e.max),hp=Math.max(0,Math.min(max,Math.ceil(e.hp))),rows=Math.ceil(max/(10*w)),per=Math.ceil(max/rows),r=max>6&&w<2?.031:.037,d=r*2.5;
-  ctx.save();ctx.translate(0,h*.5+.015-(rows-1)*d/2);put(ctx,bit('pips'+max+'/'+hp+'/'+w+shadow,res,per*d+.08,rows*d+.08,x=>paintPips(x,max,hp,per,rows,r,shadow)));ctx.restore()}
- if(e.wind>0){const s=back(calm?1:Math.min(1,e.wind*4))*big;
-  ctx.save();ctx.translate(.35*w,-.4*h);ctx.scale(s,s);ctx.rotate(.14+(calm?0:Math.sin(now/70)*.07*e.wind));put(ctx,bit('bang'+shadow,Math.round(res*big),.54,.54,x=>paintBang(x,shadow)));ctx.restore()}}
+  const spots=w>1?[...Array.from({length:w},(_,i)=>[away*w*(.4-i*.27),.5,.9]),[away*w*.46,0,.65]]:[[-.34,.47,.9],[.34,.47,.8],[away*.43,.02,.65]];
+  for(let i=0;i<spots.length;i++){const[px,py,k]=spots[i],f=Math.sin(t/85+i*2.4),g=Math.sin(t/57+i*1.3),s=big*k;
+   ctx.save();ctx.translate(px,py*h);ctx.rotate(Math.sign(px)*(py<.3?.4:.12)+g*.1);ctx.scale(s*(1-f*.1),s*(1+f*.18));ctx.translate(0,-.06);put(ctx,F);ctx.restore()}}
+ if(e.max>1&&!KINDS[e.kind]?.boss){const max=Math.round(e.max),hp=Math.max(0,Math.min(max,Math.ceil(e.hp))); // bosses: the HUD shows their hp
+  ctx.save();ctx.translate(0,h*.5+.015);
+  if(max>6){const len=w>1?.8:.56,k=hp?Math.max(1,Math.round(hp/max*32))/32:0;put(ctx,bit('bar'+k+'/'+w+shadow,res,len+.14,.22,x=>paintBar(x,len,k,shadow)))}
+  else put(ctx,bit('pips'+max+'/'+hp+shadow,res,max*.0925+.08,.18,x=>paintPips(x,max,hp,shadow)));ctx.restore()}
+ if(e.wind>0){const s=back(calm?1:Math.min(1,e.wind*4))*big*.75;
+  ctx.save();ctx.translate(away*(w/2-.07),-h/2-.02);ctx.scale(s,s);ctx.rotate(away*.14+(calm?0:Math.sin(now/70)*.07*e.wind));put(ctx,bit('bang'+shadow,Math.round(res*big),.54,.54,x=>paintBang(x,shadow)));ctx.restore()}}
 
 // Death: the picture tears into four jagged scraps that hop, spin, fall and shrink away.
-const cuts=new Map();
+const cuts=new Map(),box=(line,pts)=>pts.forEach((p,i)=>i?line.lineTo(...p):line.moveTo(...p));
+// square monsters tear into quarters, long ones into four upright strips
 function scraps(w,h){const k=w+'/'+h;let c=cuts.get(k);if(c)return c;
- const W=w/2+.45,H=h/2+.45,
- V=[[.02,-H],[-.09*w,-H*.42],[.06*w,-.23*h],[-.01,0],[-.1*w,.12*h],[.07*w,.27*h],[-.02,H]],
- L=[[-W,.04],[-.33*w,-.07*h],[-.17*w,.07*h],[-.01,0],[.15*w,-.09*h],[.3*w,.06*h],[W,-.03]];
- c=[[[[-W,-H],...V.slice(0,4),...L.slice(0,3).reverse()],-1,-1],[[[W,-H],...L.slice(3).reverse(),...V.slice(0,3).reverse()],1,-1],
-  [[[-W,H],...L.slice(0,4),...V.slice(4)],-1,1],[[[W,H],...V.slice(3).reverse(),...L.slice(4)],1,1]].map(([p,sx,sy])=>({P:sharp(p),sx,sy}));
- const skin=new Path2D();skin.ellipse(0,0,.43*w,.45*h,0,0,TAU);const tear=new Path2D();for(const line of[V,L])line.forEach((p,i)=>i?tear.lineTo(...p):tear.moveTo(...p));
- c={parts:c,skin,tear};cuts.set(k,c);return c}
+ const W=w/2+.45,H=h/2+.45,tear=new Path2D();let parts;
+ if(w>h){const lines=[-.25,0,.25].map((u,n)=>Array.from({length:7},(_,i)=>[u*w+(i%2?.09:-.07)*(n%2?-1:1),-H+i*H/3])),edges=[[[-W,-H],[-W,H]],...lines,[[W,-H],[W,H]]];
+  for(const l of lines)box(tear,l);
+  parts=[0,1,2,3].map(n=>({P:sharp([...edges[n],...[...edges[n+1]].reverse()]),cx:(n-1.5)*.25*w,cy:0,sx:n<2?-1:1,sy:n%2?1:-1}))}
+ else{const V=[[.02,-H],[-.09*w,-H*.42],[.06*w,-.23*h],[-.01,0],[-.1*w,.12*h],[.07*w,.27*h],[-.02,H]],
+   L=[[-W,.04],[-.33*w,-.07*h],[-.17*w,.07*h],[-.01,0],[.15*w,-.09*h],[.3*w,.06*h],[W,-.03]];
+  for(const l of[V,L])box(tear,l);
+  parts=[[[[-W,-H],...V.slice(0,4),...L.slice(0,3).reverse()],-1,-1],[[[W,-H],...L.slice(3).reverse(),...V.slice(0,3).reverse()],1,-1],
+   [[[-W,H],...L.slice(0,4),...V.slice(4)],-1,1],[[[W,H],...V.slice(3).reverse(),...L.slice(4)],1,1]].map(([p,sx,sy])=>({P:sharp(p),cx:sx*.21*w,cy:sy*.21*h,sx,sy}))}
+ const skin=new Path2D();skin.ellipse(0,0,.43*w,(w>h?.3:.45)*h,0,0,TAU);c={parts,skin,tear};cuts.set(k,c);return c}
 export function death(ctx,e,now,draw,o={}){
  const t=Math.min(1,(e.dt||0)/600);if(t>=1)return;
- const w=e.w||1,h=e.h||1,{parts,skin,tear}=scraps(w,h),calm=settings.calm?.3:1,size=1-t*t*t;
- parts.forEach((q,i)=>{const cx=q.sx*.21*w,cy=q.sy*.21*h,up=(q.sy<0?1.25:.7)+(i%3)*.15;
-  const x=q.sx*(.55+(i&1)*.2)*t*w*calm,y=(-up*t+(q.sy<0?2.3:1.7)*t*t)*h*.8*calm+q.sy*.06*t,r=q.sx*(i>1?-1:1)*(2.2+i*.5)*t*calm;
+ const w=e.w||1,h=e.h||1,{parts,skin,tear}=scraps(w,h),calm=settings.calm?.3:1,size=1-t*t*t,wide=w>h;
+ parts.forEach((q,i)=>{const{cx,cy}=q,up=(q.sy<0?1.25:.7)+(i%3)*.15;
+  // long strips hop and tip over near where they were; quarters fly apart
+  const x=(wide?(i-1.5)*.4:q.sx*(.55+(i&1)*.2)*w)*t*calm,y=(-up*t+(q.sy<0?2.3:1.7)*t*t)*h*.8*calm+q.sy*.06*t,r=q.sx*(i>1?-1:1)*(wide?.8+i*.2:2.2+i*.5)*t*calm;
   ctx.save();ctx.translate(cx+x,cy+y);ctx.rotate(r);ctx.scale(size,size);ctx.translate(-cx,-cy);ctx.clip(q.P);draw();
   ctx.clip(skin);ctx.lineJoin=ctx.lineCap='round';ctx.strokeStyle='#fff';ctx.lineWidth=.07;ctx.stroke(tear);ctx.restore()})}

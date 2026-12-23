@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><title>Lettering</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>@font-face{font-family:'Doodle Pen';src:url(../assets/pen.ttf);font-weight:100 900}
+body{margin:0;background:#fdfcf6;font-family:'Doodle Pen';color:#33231a}section{padding:10px 12px}h2{font-size:18px;margin:6px 0}p{margin:5px 0;line-height:1.35}
+.row{display:flex;flex-wrap:wrap;gap:6px 4px;align-items:flex-end}figure{margin:0;text-align:center;font-size:10px}canvas{display:block;max-width:100%}</style>
+<!-- ?p=font,logo,nib,icons sections · th=0..3 paper · t=ms freeze time -->
+<main id="m"></main>
+<script type="module">
+import {THEMES,PAL} from '../js/art/palette.js';import {penText,penWidth,drawLogo,fontReady} from '../js/art/letters.js';import {drawNib} from '../js/art/nib.js';
+import {icon,drawIcon,ICON_NAMES} from '../js/art/icons.js';import {STICKERS,GRAMMAR,MASTERS} from '../js/config.js';
+const q=new URLSearchParams(location.search),want=(q.get('p')||'font,logo,nib,icons').split(','),papers=q.has('th')?[THEMES[+q.get('th')]]:THEMES,freeze=q.get('t'),m=document.getElementById('m');
+await fontReady;const loaded=await document.fonts.load("14px 'Doodle Pen'");
+if(!loaded.length)console.error('Doodle Pen did not load');else console.log('Doodle Pen loaded');
+const LINES=['Draw anything. It is a spell!','Every hit does damage. Lines slice, corners spark, loops trap.','Pop both at once, or the one left behind gets furious.','ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz 0123456789',`.,!?'":;-+×%/()#&=* ♥★ · … — → ‘a’ “b”`,'Wave 13 · +24 ink · 100% · Il1| O0 rn m cl d'];
+const el=(t,h,p)=>{const e=document.createElement(t);e.innerHTML=h??'';p.append(e);return e};
+const anim=[];
+function canvas(p,w,h,draw,T){const c=el('canvas','',p),d=devicePixelRatio;c.width=w*d;c.height=h*d;c.style.width=w+'px';const x=c.getContext('2d');
+ const f=now=>{x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,w,h);if(T){x.fillStyle=T.paper;x.fillRect(0,0,w,h)}draw(x,now,w,h)};f(+freeze||0);if(!freeze)anim.push(f);return c}
+for(const T of papers){const s=el('section','',m);s.style.background=T.paper;s.style.color=T.k=='night'?T.pen:T.ink;s.style.setProperty('--shadow',T.shadow);
+ el('h2',T.n,s);
+ if(want.includes('font')){
+  for(const[z,i]of[[12,1],[14,2],[14,3],[14,4],[14,5],[18,0],[18,6],[28,0],[60,0]]){const e=el('p',z==60?'Big Claw 27!':z+' · '+LINES[i],s);e.style.fontSize=z+'px'}
+  canvas(s,366,190,(x,now)=>{penText(x,'BOOM!',96,36,46,{fill:PAL.orange,ink:true,border:true});penText(x,'SHIELD!',270,36,32,{fill:PAL.sky,ink:true,border:true});
+   penText(x,'12',40,92,30,{fill:PAL.yellow,ink:true,border:true});penText(x,'7',92,92,22,{fill:PAL.red,ink:true,border:true});penText(x,'+2 ♥',160,92,22,{fill:PAL.pink,ink:true,border:true});
+   penText(x,'plain canvas text 14: Secret doodle!',8,128,14,{fill:T.k=='night'?T.pen:T.ink,align:'left'});penText(x,'right aligned',358,146,14,{fill:T.pen,align:'right'});
+   penText(x,'Thunder Scribble!',183,170,30,{fill:PAL.yellow,ink:true,border:true,now})},T);}
+ if(want.includes('sheet'))canvas(s,366,590,x=>{[...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,!?\'":;-+×%/()#&=*♥★…→'].forEach((c,i)=>penText(x,c,22+(i%8)*46,28+Math.floor(i/8)*52,44,{fill:T.pen}))},T);
+ if(want.includes('nib')){const M=['idle','happy','ouch','cheer','think','sleep'],z=+q.get('s')||100;
+  canvas(s,366,(z*1.7)*2+20,(x,now)=>M.forEach((mood,i)=>{const X=62+(i%3)*121,Y=z*.95+Math.floor(i/3)*(z*1.7);x.save();x.translate(X,Y);drawNib(x,mood,z,now,T);x.restore();penText(x,mood,X,Y+z*.68,13,{fill:T.pen})}),T);
+  canvas(s,366,90,(x,now)=>M.forEach((mood,i)=>{x.save();x.translate(31+i*61,54);drawNib(x,mood,52,now,T);x.restore()}),T)}
+ if(want.includes('icons')){const z=+q.get('z')||0,need=['heart','heartEmpty','shield','ink','pause','play','eraser','cast','book','gear','trophy','daily','share','sound','music','back','lock','stamp',...Object.keys(STICKERS),...GRAMMAR.map(g=>'g_'+g.k),...MASTERS.map(g=>'m_'+g.k)],
+   names=q.has('n')?q.get('n').split(','):need,missing=need.filter(n=>!ICON_NAMES.includes(n));if(missing.length)console.error('missing icons '+missing);
+  for(const size of z?[z]:[28,40,120]){el('p',size+' px',s);const r=el('div','',s);r.className='row';for(const n of names){const f=el('figure',icon(n,size),r);if(size==120)el('figcaption',STICKERS[n]?.n||n,f)}}
+  if(!z){el('p','canvas',s);canvas(s,366,100,x=>names.slice(18,36).forEach((n,i)=>drawIcon(x,n,22+(i%9)*40,24+Math.floor(i/9)*44,38,T)),T)}}
+ if(want.includes('logo'))for(const w of[200,340,560])canvas(s,w+20,w*.62,(x,now,W,H)=>{x.translate(W/2,H/2);drawLogo(x,w,now)},T);
+}
+if(!freeze){const tick=now=>{for(const f of anim)f(now);requestAnimationFrame(tick)};requestAnimationFrame(tick)}
+</script>

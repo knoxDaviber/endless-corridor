@@ -28,9 +28,9 @@ const G_={
  bub:part(oval(.098,.098,10),{fill:'#fff',dark:PAL.sky,w:.022,sh:[-.02,-.024],marks:[{pts:[[-.056,.004],[-.04,-.04],[0,-.058]],col:PAL.sky,w:.022}]}),
  ring:part([...oval(.64,.62,18),[.64,0]],{open:1,thick:.028,fill:PAL.sky})};
 // tall glossy eye with a heavy lid
-function tallEye(c,x,y,rx,ry,lid,lk,skin){c.save();c.translate(x+lk[0]*.016,y+lk[1]*.012);dot(c,0,0,rx,PAL.ink,ry);
+function tallEye(c,x,y,rx,ry,lid,lk,skin,soft){c.save();c.translate(x+lk[0]*.016,y+lk[1]*.012);dot(c,0,0,rx,PAL.ink,ry);
  const h=-ry+lid*ry*2,hy=Math.max(-ry*.45,h+rx*.55);dot(c,-rx*.22,hy,rx*.42,'#fff');dot(c,rx*.3,ry*.48,rx*.2,'#fff');
- if(lid){c.beginPath();c.ellipse(0,0,rx+.012,ry+.012,0,0,TAU);c.clip();c.fillStyle=skin;c.fillRect(-rx-.03,-ry-.03,rx*2+.06,h+ry+.03);ink(c,[[-rx-.022,h+.016],[0,h-.012],[rx+.022,h+.016]],.03)}c.restore()}
+ if(lid){c.beginPath();c.ellipse(0,0,rx+.012,ry+.012,0,0,TAU);c.clip();c.fillStyle=skin;c.fillRect(-rx-.03,-ry-.03,rx*2+.06,h+ry+.03);ink(c,soft?[[-rx-.022,h+.034],[0,h-.024],[rx+.022,h+.034]]:[[-rx-.022,h+.016],[0,h-.012],[rx+.022,h+.016]],soft?.022:.03)}c.restore()}
 function ghost(e,now,o){const m=mood(e),w=e.wind,lk=o.look,br=wave(now,1500,e.id),sw=wave(now,750,e.id),P=[],ph=(settings.calm?0:now/1500*TAU/4)+.35;
  const orbit=front=>{if(e.bubble)return;for(let i=0;i<4;i++){const a=i*TAU/4+ph,s=Math.sin(a);if((s>0)==front)P.push({p:G_.bub,x:Math.cos(a)*.6,y:.08+s*.24,sx:.82+.24*s})}};
  orbit(false);
@@ -40,12 +40,13 @@ function ghost(e,now,o){const m=mood(e),w=e.wind,lk=o.look,br=wave(now,1500,e.id
    dot(c,-.205,.075,.058+.012*w,PAL.pink,.033+.012*w);dot(c,.205,.075,.058+.012*w,PAL.pink,.033+.012*w);
    if(m=='hurt'){eye(c,-.115,-.01,.065,{mood:'x'});eye(c,.115,-.01,.065,{mood:'x'});wobbly(c,0,.12,.07)}
    else if(m=='trap'){squint(c,-.115,-.01,.065,1);squint(c,.115,-.01,.065,-1);wobbly(c,0,.12,.065)}
-   else{const lid=big?0:m=='low'?.08:m=='mad'?.34:.34+.07*Math.max(0,br);
-    tallEye(c,-.115,-.005,.064+.006*big,.098+.012*big,lid,lk,S);tallEye(c,.115,-.005,.064+.006*big,.098+.012*big,lid,lk,S);
+   else{const lid=big?0:m=='low'?.08:m=='mad'?.34:.52+.06*Math.max(0,br),soft=m=='idle';
+    tallEye(c,-.115,-.005,.064+.006*big,.098+.012*big,lid,lk,S,soft);tallEye(c,.115,-.005,.064+.006*big,.098+.012*big,lid,lk,S,soft);
+    if(soft)for(const s of[-1,1]){ink(c,[[s*.175,.012],[s*.212,.004]],.016);ink(c,[[s*.172,.034],[s*.204,.038]],.016)}
     if(m=='low'){ink(c,[[-.19,-.095],[-.05,-.14]],.03);ink(c,[[.19,-.095],[.05,-.14]],.03);wobbly(c,0,.135,.05)}
     else if(m=='mad'){ink(c,[[-.19,-.13],[-.045,-.07]],.036);ink(c,[[.19,-.13],[.045,-.07]],.036);ink(c,[[-.05,.14],[0,.11],[.05,.14]],.03)}
     else if(big){maw(c,oval(.042+.022*w,.045+.03*w,8,0,.135),[],oval(.035,.03,8,0,.18))}
-    else{ink(c,[[-.05,.095],[-.025,.12],[0,.098],[.025,.12],[.05,.095]],.024);
+    else{ink(c,[[-.052,.092],[-.028,.115],[0,.124],[.028,.115],[.052,.092]],.024);
      const r=.036+.032*(.5+.5*br);c.beginPath();c.arc(.06+r*.7,.125+r*.5,r,0,TAU);c.fillStyle='#fff';c.fill();c.strokeStyle=PAL.skyD;c.lineWidth=.018;c.stroke();dot(c,.06+r*.45,.125+r*.2,r*.26,PAL.sky)}}}});
  P.push({p:G_.curl,sx,sy:sy*droop,r:sw*.08+(m=='low'?.45:0)},{p:G_.hair,sx,sy:sy*droop});
  P.push({p:G_.duck,x:-.13,y:-.45*sy*droop+(w?-.05*w:0),r:-.16+br*.09},{p:G_.beak,x:-.13,y:-.45*sy*droop+(w?-.05*w:0),r:-.16+br*.09});

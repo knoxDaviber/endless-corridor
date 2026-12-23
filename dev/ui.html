@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<base href="../"><title>UI states</title><link rel="icon" href="data:,"><link rel="stylesheet" href="css/style.css">
+</head><body>
+<!-- Every screen and HUD state with fake data. dev/ui.html?s=<state>; s=game runs the real rules with a stand-in page. -->
+<script type="module">
+const STATES=['title','hud','boss','low','night','tip','toast','pick','pause','settings','book','secrets','monsters','over','game'];
+const s=new URLSearchParams(location.search).get('s');
+if(!s){document.body.style.overflow='auto';document.body.innerHTML=STATES.map(k=>`<p style="padding:8px 20px;font-size:24px"><a href="dev/ui.html?s=${k}">${k}</a></p>`).join('')}
+else{
+const html=await(await fetch('index.html')).text();
+document.body.innerHTML=new DOMParser().parseFromString(html,'text/html').body.innerHTML; // scripts added this way do not run
+const {G,V,save}=await import('./js/state.js'),{newGame,update}=await import('./js/combat.js'),{genWave}=await import('./js/waves.js'),
+ {emit}=await import('./js/bus.js'),{THEMES,PAL}=await import('./js/art/palette.js'),{drawMonster}=await import('./js/art/monsters.js'),
+ UI=await import('./js/ui.js'),{initInput}=await import('./js/input.js');
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+UI.initUI();initInput(cv);
+
+function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;if(V.W==r.width&&V.H==r.height)return;
+ V.dpr=d;V.W=r.width;V.H=r.height;cv.width=r.width*d;cv.height=r.height*d;V.S=Math.min(V.W-12,V.H*(V.W<700?.7:.66),760);V.bx=(V.W-V.S)/2;V.by=V.H-V.S-Math.max(8,V.S*.03)} // same sizing as render.js
+const line=(st,col,w,dash=[])=>{x.strokeStyle=col;x.lineWidth=w;x.lineCap=x.lineJoin='round';x.setLineDash(dash);
+ for(const s of st){x.beginPath();s.forEach((p,i)=>x[i?'lineTo':'moveTo'](V.bx+p[0]*V.S,V.by+p[1]*V.S));x.stroke()}x.setLineDash([])};
+function draw(now){ // a stand-in for render.js, just enough to judge the HUD against
+ size();if(!G.page)return;const T=G.page.theme,{bx,by,S}=V,n=G.page.n;
+ x.setTransform(V.dpr,0,0,V.dpr,0,0);x.fillStyle=T.desk;x.fillRect(0,0,V.W,V.H);
+ for(const k of[2,1]){const w=S*(1-.18*k);x.fillStyle=T.deskD;x.fillRect((V.W-w)/2+6,by-30*k+8,w,S*.5);x.fillStyle=T.paper;x.fillRect((V.W-w)/2,by-30*k,w,S*.5)}
+ x.fillStyle=T.shadow;x.fillRect(bx+6,by+8,S,S);x.fillStyle=T.paper;x.fillRect(bx,by,S,S);
+ x.strokeStyle=T.line;x.lineWidth=1.5;x.beginPath();for(let i=1;i<n;i++){x.moveTo(bx+i*S/n,by);x.lineTo(bx+i*S/n,by+S);x.moveTo(bx,by+i*S/n);x.lineTo(bx+S,by+i*S/n)}x.stroke();
+ x.strokeStyle=T.ink;x.lineWidth=3;x.strokeRect(bx,by,S,S);
+ for(const e of G.page.es){if(e.dead&&e.dt>600)continue;x.save();x.translate(bx+e.x*S,by+e.y*S);drawMonster(x,e,S/n,now,{theme:T});x.restore()}
+ line(G.strokes,T.pen,Math.max(4,S*.018));
+ if(G.guide)line(G.guide.strokes,PAL.greyD,4,[9,9]);
+}
+
+/* ---------- fake runs ---------- */
+save('book',{met:{fish:1,ghost:1,jelly:1,crab:1,nurse:1,shark:1,boss_eyes:1,boss_claw:1},popped:{fish:41,ghost:7,jelly:5,crab:3,shark:1},found:['star','zigzag']});
+save('best',{wave:12,score:4820});
+function fake(wave=7){
+ UI.hide();newGame({seed:11});G.wave=wave;G.page=genWave(wave,11);
+ Object.assign(G,{noTips:true,hp:3,sh:1,ink:2.1,score:2340,combo:3,kills:38,stickers:{nib:2,well:1,wrap:1,popcorn:1},
+  strokes:[[[.12,.78],[.3,.62],[.46,.8],[.66,.6],[.86,.76]]],found:['star'],
+  stamps:[{strokes:[[[.2,.2],[.8,.8]],[[.8,.2],[.2,.8]]],ink:1.7,cd:3200},{strokes:[[[.5,.1],[.62,.42],[.95,.42],[.68,.62],[.8,.94],[.5,.72],[.2,.94]]],ink:2,cd:0}]});
+}
+const click=q=>document.querySelector(q).click();
+if(s=='hud'){fake();G.idle=300;G.strokes.push([[.2,.2],[.4,.4]])}
+if(s=='boss'){fake(10);G.strokes=[];Object.assign(G.page.es[0],{hp:G.page.es[0].max*.55});G.stickers={nib:2,well:2,wrap:1,popcorn:1,tape:2,bang:3};G.sh=3;G.score=128450}
+if(s=='low'){fake();G.ink=.1;G.hp=1;G.sh=0;G.strokes=[];G.stamps=[null,null];G.stickers={};G.combo=0}
+if(s=='night'){fake(16)}
+if(s=='tip'){save('hints',{});UI.hide();newGame({seed:3})}
+if(s=='toast'){fake();setTimeout(()=>emit('found',{k:'star',n:'Starfall'}),300)}
+if(s=='pick'){fake();G.state='pick';G.offer=['bang','well','snack'];G.stickers={crayon:1,well:1};emit('pick',G.offer)}
+if(s=='pause'){fake();UI.pause()}
+if(s=='settings')click('[data-go="settings"]');
+if(['book','secrets','monsters'].includes(s)){click('[data-go="book"]');click(`.tab[data-k="${s=='book'?'spells':s}"]`)}
+if(s=='over'){fake(9);emit('cast',{hits:4,len:2,strokes:[[[.5,.1],[.62,.42],[.95,.42],[.68,.62],[.8,.94],[.5,.72],[.2,.94],[.32,.62],[.05,.42],[.38,.42],[.5,.1]]]});G.found=['star','hash'];G.state='over';emit('over')}
+if(s=='game'){save('hints',{});UI.hide();newGame({seed:3})}
+window.G=G;window.V=V;window.UI=UI;
+let last=performance.now();
+(function loop(now){const dt=Math.min(100,now-last);last=now;if(s=='game'||s=='tip')update(dt);draw(now);UI.ui(dt);requestAnimationFrame(loop)})(last);
+}
+</script></body></html>
