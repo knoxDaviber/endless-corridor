@@ -30,4 +30,6 @@ export function drawMonster(ctx,e,s,now,o={}){
  near=Math.max(a,e.T?1-Math.max(0,e.t)/e.T:.5),k=(o.flat?1:.88+.12*near)*(1-.08*w)*(1+.32*lunge),sq=1+.16*(e.fl||0)+.12*w-.1*lunge, // crouch, then spring up
  b=live?Math.sin(now/1500*6.2832+e.id*1.7):0,blink=live&&(Math.floor((now/FRAME+e.id*5)/LOOP)+e.id)%3==0,foot=.44*(e.h||1);
  const body=()=>{const c=sprite(e,fr,res,o,blink);ctx.save();ctx.scale(k,k);ctx.translate(0,foot);ctx.scale(sq,1/sq);ctx.rotate(b*.025/(e.w||1));ctx.translate(0,-foot+b*.014);ctx.drawImage(c,-c.width*c.u/2,-c.height*c.u/2,c.width*c.u,c.height*c.u);ctx.restore()};
- ctx.save();ctx.scale(s,s);if(e.dead)death(ctx,e,now,body,o);else{body();if(!o.flat)statusOver(ctx,e,now,o)}ctx.restore()}
+ ctx.save();ctx.scale(s,s);if(e.dead)death(ctx,e,now,body,o);else{body();if(!o.flat&&!o.bare)statusOver(ctx,e,now,o)}ctx.restore()}
+// On the board: draw everyone with o.bare first, then this for each, so no body hides a neighbour's pips or "!".
+export function drawStatus(ctx,e,s,now,o={}){if(e.dead)return;ctx.save();ctx.scale(s,s);statusOver(ctx,e,now,o);ctx.restore()}

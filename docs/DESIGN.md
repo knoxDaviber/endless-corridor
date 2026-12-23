@@ -14,6 +14,8 @@ Reference images (local only, never commit): `.claude/ref/doodles.jpg` (the draw
 - **Drawings are cached.** `js/art/monsters.js` draws each pose once and reuses the picture. A character function gets only the fields built in `pose()` there (coarse steps: `wind` is 0, .33, .67 or 1; `hit` = the strike pose, right after the wind-up; `blink` = close the eyes with mood 'closed'; `hurt`, `low`, `trap` are flags), so read nothing else from `e`. All motion inside a drawing must come from `wave(now, ms, offset)`, which loops every 1.5 s at 8 drawings a second. Bobbing, growing, squashing and lunging are already applied from outside. Keep everything within .42 of a cell outside the monster's own `w` x `h` box or it gets cut off.
 - One-cell monsters: eye radius .10 cell or more, no inner line thinner than .025, at most two props besides the face. Every attack needs a strike pose that differs clearly from idle and from the wind-up.
 - Only things you can tap get the bevel; labels, stats and notes are flat or taped paper.
+- Status marks (pips, bars, "!") are drawn after all bodies (`drawMonster` with `o.bare`, then `drawStatus`). Nothing on the board crosses the screen edge or sits on the page outline.
+- The page is the brightest, clearest thing on screen; the corridor stays a step quieter.
 - Budget: 15 monsters in under 3 ms a frame (`dev/monsters.html?bench=1`).
 - **Paper puppets.** Limbs are separate pieces turning on a joint, like a split-pin puppet.
 - **Colours only from `js/art/palette.js`.** Banned: gradients, `shadowBlur`, glow, blur filters, emoji, purple-on-black, system-font headings, rounded grey cards.
