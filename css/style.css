@@ -307,3 +307,14 @@ h1,h2,h3{font-weight:700}
 @keyframes drop{to{translate:0 100vh;rotate:25deg}}
 /* reduce flashing / reduced motion: states stay, movement goes */
 .calm *,.calm *::before,.calm *::after{animation:none!important;transition:none!important}
+
+/* a lesson: time has stopped */
+#nib{top:12px}#boss:not([hidden])~#nib{top:66px}
+#nib .bubble::after{content:'Time stopped!';position:absolute;left:12px;top:-13px;rotate:-3deg;white-space:nowrap;font-size:13px;line-height:1.2;padding:1px 7px;background:var(--yellow);border:2px solid var(--ink);border-radius:3px 5px 4px 6px}
+#nib .bubble{padding-top:9px} /* clear of the tag */
+#nib .bubble.shake{animation:jolt .4s}
+#nib.low,#boss~#nib.low{top:auto;bottom:6px}
+#bar .want::after{content:'Tap!';position:absolute;left:50%;top:-15px;translate:-50% 0;white-space:nowrap;font-size:14px;line-height:1.2;padding:1px 6px;background:var(--yellow);border:2px solid var(--ink);border-radius:7px}
+#bar #cast.want::after{content:'Press!';background:var(--white)}
+/* wide screens: the words stay between the two note pads */
+@media (min-aspect-ratio:13/10) and (min-width:640px){#nib{width:min(100%,520px,max(66vh + 24px,300px))}}

@@ -41,7 +41,7 @@ export function initInput(cv){
   G.cur=null;if(G.strokes.length&&G.state=='play')G.idle=CFG.idle;
  }
  cv.addEventListener('pointerdown',e=>{
-  if(G.state!='play'||G.aid!=null||e.button>0)return;
+  if(G.state!='play'||G.lesson?.watch||G.aid!=null||e.button>0)return;
   const p=at(e),slack=14/V.S;
   if(p.some(v=>v<-slack||v>1+slack))return; // touches that start off the page are ignored
   if(!G.strokes.length&&parry(...p,false)=='hit'){e.preventDefault();return} // on the press itself: timing should feel exact

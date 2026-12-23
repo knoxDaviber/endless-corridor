@@ -9,6 +9,7 @@ import {drawFx,drawFxUnder} from './art/fx.js';
 import {drawTells,drawTargets,drawStrikes} from './art/moves.js';
 import {penText,penWidth,drawLogo} from './art/letters.js';
 import {preview} from './spells.js';
+import {focus} from './lessons.js';
 import {genWave,rng} from './waves.js';
 import {TAU,lerp,clamp,seg,ease,spring,cut,line,fill,box,oval,star,canvas,margins,pageArt,padArt,coilArt,folded,wad,drawWad,camera,corridor,grain,SCENES} from './art/paper.js';
 
@@ -301,21 +302,39 @@ function turnFrame(now,dt){
  if(t<.66)tossOld(t);
  drawFx(ctx,V)}
 
+/* ---------- a lesson stops time ---------- */
+// a sheet of tracing paper over everything, with a hand-cut hole round what matters.
+// The hole closes in from large and opens out again at the end; nothing fades.
+let froze=null; // {L, now}: the moment this lesson stopped the clock
+function tracing(th,now){
+ const L=G.lesson;if(!L)return;
+ const{W,H,bx,by,S}=V,f=focus(L),big=Math.hypot(W,H),
+  open=settings.calm?0:Math.max(1-spring(seg(now-froze.now,0,300)),L.done?ease(seg(700-L.left,400,700)):0),
+  cx=bx+S*(f?(f[0]+f[2])/2:.5),cy=by+S*(f?(f[1]+f[3])/2:.5),rx=(f?(f[2]-f[0])/2*S*1.08+8:0)+open*big,ry=(f?(f[3]-f[1])/2*S*1.08+8:0)+open*big,
+  R=rng(31),sq=v=>Math.sign(v)*Math.sqrt(Math.abs(v)),
+  hole=rx>2?Array.from({length:44},(_,i)=>{const a=i/44*TAU,j=(R()-.5)*4;return[cx+sq(Math.cos(a))*(rx+j),cy+sq(Math.sin(a))*(ry+j)]}):null;
+ ctx.beginPath();ctx.rect(-B,-B,W+2*B,H+2*B);
+ if(hole){hole.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](p[0],p[1]));ctx.closePath()}
+ ctx.globalAlpha=.6;ctx.fillStyle=th.paper;ctx.fill('evenodd');ctx.globalAlpha=1;
+ if(hole){ctx.lineJoin='round';line(ctx,hole,PAL.ink,10,true);line(ctx,hole,PAL.white,6,true)}}
+
 /* ---------- the frame ---------- */
-function board(page,now,dt){
+// t stands still during a lesson (no bob, no line boil); now keeps the guide moving
+function board(page,t,dt,now){
  const{bx,by,S}=V,th=page.theme;
  blit(pad(th));blit(leaf(page));blit(coils());
  drawFxUnder(ctx,V);
  strings(page);shield(dt);
  puffs(dt);
- drawTells(ctx,V,page,now);
- monsters(ctx,page,now,bx,by,S);
+ drawTells(ctx,V,page,t);
+ monsters(ctx,page,t,bx,by,S);
  blots(ctx,bx,by,S,th);
  bubble(dt);   // under the rings and thrown things: talk never hides an attack
+ tracing(th,now);
  guide(now,th);
- drawTargets(ctx,V,page,now,th.pen);
+ drawTargets(ctx,V,page,t,th.pen);
  brush(ctx,G.strokes||[],bx,by,S,th);
- drawStrikes(ctx,V,page,now);
+ drawStrikes(ctx,V,page,t);
  critStars(dt);
  drawFx(ctx,V);
  hint(th);
@@ -328,8 +347,10 @@ export function draw(now,dt=16){
  ctx.save();
  if(G.shk>0&&settings.shake&&!settings.calm){const m=11*G.shk;ctx.translate((Math.random()-.5)*m,(Math.random()-.5)*m)}
  if(G.state=='turn'&&page&&G.next){if(turn?.page!==page)turn=prepare();turnFrame(now,dt)}
- else{turn=null;room(page?.theme||THEMES[0],now);
-  if(page){far(G.next,now);board(page,now,dt)}else{blit(pad(THEMES[0]));blit(coils())}}
+ else{turn=null;
+  if(!G.lesson)froze=null;else if(froze?.L!==G.lesson)froze={L:G.lesson,now};
+  const t=froze?.now??now;room(page?.theme||THEMES[0],t);
+  if(page){far(G.next,t);board(page,t,dt,now)}else{blit(pad(THEMES[0]));blit(coils())}}
  ctx.restore();
  hurtEdges()}
 

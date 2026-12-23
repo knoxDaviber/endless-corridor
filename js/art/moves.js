@@ -91,7 +91,7 @@ export function drawTells(c,V,page,now){inBoard(c,V,()=>{
 export function drawTargets(c,V,page,now,pen){inBoard(c,V,()=>{
  for(const e of page.es){if(e.dead||!(e.wind>0)||e.move?.shots)continue;
   const hot=e.t<CFG.parry&&!e.tapped,u=1/page.n;
-  if(!boss(e)){closing(c,e.x,e.y,.44*u,e.wind,hot);continue}
+  if(!boss(e)){closing(c,e.x,e.y,.44*u,e.wind,hot);if(hot)word(c,V,'TAP!',e.x,clamp(e.y+.44*u,.06,.95),V.S*.06,PAL.yellow);continue}
   if(e.move.stop=='loop'){const r=1.04*u,fit=v=>Math.min(.985-r,Math.max(.015+r,v)),x=fit(e.x),y=fit(e.y);
    closing(c,x,y,r,e.wind,hot);c.save();c.setLineDash([.05,.035]);c.lineDashOffset=settings.calm?0:-now/9000;
    for(const[col,w]of[[PAL.ink,.03],[PAL.white,.022],[pen,.012]]){path(c,ring(x,y,r),true);c.strokeStyle=col;c.lineWidth=w;c.stroke()}c.restore();

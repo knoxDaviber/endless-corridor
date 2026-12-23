@@ -1,8 +1,19 @@
 # Handover
 
-**Status (2026-12-23):** the sketchbook overhaul is live (merged to `main`, GitHub Pages). The readable-attacks and bosses round is merged and published too. Spec and file contracts: `docs/DESIGN.md`.
+**Status (2026-12-23):** live on GitHub Pages: the overhaul and the bosses round. Committed here but **not published**: the tutorial that stops time and the wider tap window. Real sound effects are half done. Spec and file contracts: `docs/DESIGN.md`.
 
-## Newest: attacks you can read, real boss fights (2026-12-23)
+## Newest: tutorial that stops time (2026-12-23)
+- 17 lessons (`js/lessons.js`): the page freezes under a sheet of tracing paper, Nib asks for one action, only that action counts. Players who saw the old tips skip the lessons with the same names; Settings has "Play the tutorial again".
+- Tap window 380 to 500 ms (`CFG.parry`), "TAP!" on ordinary monsters too, a short buzz on blocks, crits and foiled bosses.
+- Checked: `node dev/lessons.test.mjs`, grammar, sim (average 9, good 21, stamper 27, as before), and played on the real page at phone size through page 5, pausing inside a lesson, King Claw's circle with reduced motion. **Not checked:** a real thumb; the crab, urchin, puffer and mug lessons on screen (rules only).
+- Proposal for the game and the Play Store: `docs/proposal.md`.
+
+## Sound effects: waiting for a go-ahead
+- Ready, not in git: `assets/sfx/` (31 sounds from CC0 recordings, with credits), `dev/sfx.mjs` (makes one), and a listening page at `/.claude/sfx/` on the dev server. 99 more clips made with Stable Audio 3 are not on that page yet; sources are in the shared notes folder of these sessions, `sfx-source/`.
+- The game still plays the synth. Auto mode blocked the change to `js/audio.js` and the script that adds the generated clips to the page; the owner must allow both. Untested player code: `.claude/sfx/player-proposal.js`.
+- Then: owner picks by ear, wire them in, and change `sfx.slap()` for the page landing in `js/main.js` to `sfx.leaf()` (today it plays the tentacle slap).
+
+## Attacks you can read, real boss fights (2026-12-23)
 Owner's review: creatures did not fight back, attacks were unreadable, bosses just sat there, Cast and stamps had no point, waiting for ink was dull, Share sent the wrong picture.
 - Attacks come sooner, with a red burst, a closing ring, trembling, a sound, then claw marks and OUCH!.
 - Each boss has a thrown attack and one or two big moves with their own warning, strike and answer; they move about, talk, get dazed when stopped and angry at half health.
@@ -36,7 +47,8 @@ Owner's review: creatures did not fight back, attacks were unreadable, bosses ju
 
 ## Next
 1. Play a full run on a real phone. Nobody has yet; only emulated sizes were tested. Watch: the tap timing (`CFG.parry`), boss warnings (`CFG.tell`), drawing with a thumb, music against effects on the phone speaker, the Share button.
-2. Real sound effects.
+2. Finish the sound effects (above).
+3. Pick from `docs/proposal.md`.
 
 ## Open decisions
 - YuE2 is CC BY-NC: replace the music before selling the game.

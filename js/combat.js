@@ -6,6 +6,7 @@ import {emit} from './bus.js';
 import {CFG,KINDS,MOVES,ROAM,STICKERS,SLOTS} from './config.js';
 import {genWave,rng,hash} from './waves.js';
 import {castDrawing,updateSpells} from './spells.js';
+import {analyze} from './grammar.js';
 import {shotAt,crosses} from './util.js';
 
 const GRACE=900,SHIELD_DRY=5000,BLOT=6000,GUARD_DOWN=2000,DIRECT=['line','spark','burst','beam'];
@@ -87,7 +88,10 @@ function spell(strokes,how={}){ // how {quick} or {stamp}: worth more than waiti
 export function cast(quick=false){
  if(G.state!='play')return;
  const st=G.strokes.filter(s=>s.length>1);G.strokes=[];G.cur=null;G.aid=null;G.idle=null;
- if(st.length){G.last=st;spell(st,{quick})}
+ if(!st.length)return;
+ const L=G.lesson; // in a lesson only the asked-for drawing does anything
+ if(L&&!L.done&&!L.ok(analyze(st),st,quick)){G.ink=maxInk();return emit('fizzle')}
+ G.last=st;spell(st,{quick});
 }
 const plen=s=>s.reduce((n,p,i)=>i?n+Math.hypot(p[0]-s[i-1][0],p[1]-s[i-1][1]):0,0);
 export function keepStamp(i){
@@ -130,7 +134,7 @@ export function aim(e){
  const u=1/G.page.n,k=e.move?.k;
  return k=='glare'?[e.x+(e.open?.5:-.5)*u,e.y]:k=='hook'?[e.x+(e.part?.8:-.8)*u,e.y-.12*u]:k=='slap'?[e.x+(e.part%2?.62:-.62)*u,e.y+(e.part>1?.55:-.45)*u]:[e.x,e.y]}
 // the right answer to a big move: it is called off and the boss sees stars
-function stop(e){e.wind=0;e.nth=(e.nth||0)+1;e.warned=false;e.t=e.T;e.daze=CFG.daze;emit('stop',e)}
+export function stop(e){e.wind=0;e.nth=(e.nth||0)+1;e.warned=false;e.t=e.T;e.daze=CFG.daze;emit('stop',e)}
 function launch(e){
  for(let i=0,n=e.move.shots+(e.angry?1:0);i<n;i++){
   let x,y,tries=0;const d=(a,b)=>Math.hypot(a-x,b-y);
@@ -151,10 +155,11 @@ function flyShots(dt){
 // A tap just as a ring closes. Costs no ink, so it is what you do while the pen refills. One try per attack.
 // Returns 'hit', 'early' (that attack can no longer be tapped away) or '' when there is nothing under the finger.
 export function parry(x,y,try_=true){
- if(G.state!='play')return'';
- const u=.6/G.page.n,s=G.shots.find(s=>{const[a,b]=shotAt(s);return s.T-s.t<CFG.parry&&Math.hypot(a-x,b-y)<.13});
+ const L=G.lesson; // only the tap lesson listens, once its ring is yellow, and only to its own monster
+ if(G.state!='play'||L&&(L.k!='parry'||L.watch||L.done))return'';
+ const u=.6/G.page.n,s=!L&&G.shots.find(s=>{const[a,b]=shotAt(s);return s.T-s.t<CFG.parry&&Math.hypot(a-x,b-y)<.13});
  if(s){G.shots.splice(G.shots.indexOf(s),1);G.ink=Math.min(maxInk(),G.ink+CFG.parryShot);emit('parry',s.e,s.x,s.y,s);damage(s.e,CFG.parryHit,'clip');return'hit'}
- const e=alive().filter(e=>e.wind>0&&!e.move?.shots&&!e.tapped&&!(e.trap>0)&&Math.abs(e.x-x)<e.w*u&&Math.abs(e.y-y)<e.h*u).sort((a,b)=>a.t-b.t)[0];
+ const e=alive().filter(e=>(!L||e===L.e)&&e.wind>0&&!e.move?.shots&&!e.tapped&&!(e.trap>0)&&Math.abs(e.x-x)<e.w*u&&Math.abs(e.y-y)<e.h*u).sort((a,b)=>a.t-b.t)[0];
  if(!e)return'';
  if(e.t>CFG.parry){if(try_){e.tapped=true;emit('early',e)}return'early'}
  if(e.move)e.nth=(e.nth||0)+1;
@@ -257,6 +262,7 @@ function nextPage(){
  Object.assign(G,{state:'play',turn:0,strokes:[],cur:null,aid:null,idle:null,blots:[],shots:[]});
  emit('wave',G.page);emit('toast',G.page.boss?`Page ${G.wave}: ${KINDS[G.page.es[0].kind].n}!`:`Page ${G.wave}`);
 }
+const autoCast=dt=>{if(settings.auto&&G.idle!=null&&G.aid==null&&(G.idle-=dt)<=0)cast()};
 export function update(dt){
  if(!G.page||G.state=='menu'||G.state=='pause')return;
  const n=G.page.n,glide=Math.min(1,dt/180);
@@ -270,12 +276,18 @@ export function update(dt){
  }
  G.hurt=Math.max(0,G.hurt-dt/700);G.shk=Math.max(0,G.shk-dt/450);
  if(G.state=='over'||G.state=='pick')return;
+ // a lesson stops time: the pen stays full, wet ink still breaks thrown things, and a drawing still casts
+ if(G.lesson&&G.state=='play'){
+  if(G.aid==null&&G.lesson.k!='parry')G.ink=maxInk();
+  if(G.strokes.length)cutShots(crosses(G.strokes,CFG.shotR));
+  if(!G.lesson.hold)autoCast(dt);
+  return}
  G.ink=Math.min(maxInk(),G.ink+CFG.ink.regen*(1+.25*sticker('refill'))*dt/1000);
  if(G.state=='turn'){if((G.turn=Math.min(1,G.turn+dt/CFG.turn))>=1)nextPage();return}
  G.t+=dt;G.grace=Math.max(0,G.grace-dt);G.shCd=Math.max(0,G.shCd-dt);
  for(const s of G.stamps)if(s)s.cd=Math.max(0,s.cd-dt);
  for(const b of G.blots)b.t-=dt;G.blots=G.blots.filter(b=>b.t>0);
- if(settings.auto&&G.idle!=null&&G.aid==null&&(G.idle-=dt)<=0)cast();
+ autoCast(dt);
  updateSpells(dt);
  flyShots(dt);
  monsters(dt);

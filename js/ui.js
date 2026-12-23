@@ -1,9 +1,10 @@
-// Every menu, the HUD and the first-run tips, all DOM. The canvas page belongs to render.js.
-import {G,settings,saveSettings,load,save,maxInk,sticker} from './state.js';
+// Every menu, the HUD and the tutorial's words, all DOM. The canvas page belongs to render.js.
+import {G,V,settings,saveSettings,load,save,maxInk,sticker} from './state.js';
 import {CFG,KINDS,STICKERS,GRAMMAR,MASTERS,TRICKS} from './config.js';
 import {on} from './bus.js';
 import {newGame,stamp,keepStamp,pickSticker,alive} from './combat.js';
 import {plen} from './util.js';
+import {lessonStep,skipLesson,focus,good,ready} from './lessons.js';
 import {PAL,THEMES} from './art/palette.js';
 import {drawMonster} from './art/monsters.js';
 import {icon} from './art/icons.js';
@@ -96,7 +97,7 @@ function parade(x,W,H,now){
   x.save();x.translate(px,floor-s*.45-hop);drawMonster(x,model(k,i),s,now,{theme:THEMES[0],look:[-.6,0]});x.restore()})}
 
 export function showMenu(){
- G.state='menu';G.guide=null;theme(THEMES[0]);
+ G.state='menu';G.guide=null;G.lesson=null;theme(THEMES[0]);
  const best=load('best',{}),d=load('daily',{}),db=d.d==today()?d.score:0,
   day=new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
  const o=show('title',`
@@ -156,12 +157,12 @@ function showBook(back){
 
 /* ---------- settings and pause ---------- */
 const SET=[['sound','Sound','Pops, scribbles and booms'],['music','Music','A little tune while you play'],['shake','Screen shake','Wobble when you get hit'],
- ['vibe','Vibration','Buzz when you get hit'],['auto','Auto-cast','Cast when the pen lifts'],['calm','Reduce flashing','No flashes, shaking or wiggling']];
+ ['vibe','Vibration','Buzz on hits, blocks and crits'],['auto','Auto-cast','Cast when the pen lifts'],['calm','Reduce flashing','No flashes, shaking or wiggling']];
 function showSettings(back){
  const rows=SET.map(([k,n,d])=>`<div class="opt"><span id="o-${k}"><b>${n}</b><small>${d}</small></span>${btn('set','switch',settings[k]?'On':'Off',`role="switch" aria-checked="${!!settings[k]}" aria-labelledby="o-${k}" data-k="${k}"`)}</div>`).join('');
- const o=show('settings',`<h2 class="cut yellow head">Settings</h2>${sheet(rows+btn('tips','cream','Show the tips again')+btn('back','green',icon('back',24)+'<b>Done</b>','data-focus'),3)}`,{
+ const o=show('settings',`<h2 class="cut yellow head">Settings</h2>${sheet(rows+btn('tips','cream','Play the tutorial again')+btn('back','green',icon('back',24)+'<b>Done</b>','data-focus'),3)}`,{
   set:b=>{const k=b.dataset.k;settings[k]=!settings[k];saveSettings();applySettings();b.setAttribute('aria-checked',!!settings[k]);b.textContent=settings[k]?'On':'Off'},
-  tips:b=>{save('hints',{});b.textContent='Tips are back!'},back},back);
+  tips:b=>{save('hints',{});b.textContent='The tutorial is back!'},back},back);
 }
 
 let resumeTo='play';
@@ -208,13 +209,15 @@ function note(html,big){const t=$('#toast');t.innerHTML=html;t.className=big?'sh
 export const toast=(m,big)=>note(String(m).replace(/</g,'&lt;'),big);
 
 /* ---------- stamps ---------- */
+// during another lesson a stamp only nudges
+const stampsOff=i=>G.lesson&&G.lesson.k!='keep'&&G.lesson.k!='stamp'&&(kick(document.querySelectorAll('.stamp')[i],'hold'),true);
 export function pressStamp(i){
- if(G.state!='play')return;const s=G.stamps[i];
+ if(G.state!='play'||stampsOff(i))return;const s=G.stamps[i];
  if(!s)return G.last?keepStamp(i):toast('Cast a doodle first, then keep it here');
  if(s.cd>0)return toast('That stamp is still drying');
  stamp(i)}
 // long press: swap in the last drawing, without using that to skip the cooldown
-function replaceStamp(i){if(G.state!='play'||!G.last)return;const cd=G.stamps[i]?.cd||0;keepStamp(i);G.stamps[i].cd=cd}
+function replaceStamp(i){if(G.state!='play'||!G.last||stampsOff(i))return;const cd=G.stamps[i]?.cd||0;keepStamp(i);G.stamps[i].cd=cd}
 function wireStamps(){
  document.querySelectorAll('.stamp').forEach(b=>{const i=+b.dataset.i;let t,held=false;
   b.onpointerdown=()=>{held=false;clearTimeout(t);t=setTimeout(()=>{held=true;replaceStamp(i);kick(b,'hold')},500)};
@@ -247,52 +250,28 @@ function stamps(){
    if(cd>0){x.save();perforated(x,w,h);x.clip();x.beginPath();x.moveTo(w/2,h/2);x.arc(w/2,h/2,w+h,-1.5708-cd*6.2832,-1.5708);x.closePath();
     x.globalAlpha=.85;x.fillStyle=x.createPattern(hatch||=stripes(),'repeat');x.fill();x.globalAlpha=1;x.lineWidth=2.5;x.stroke();x.restore()}})})}
 
-/* ---------- first-run tips: Nib shows a stroke on the real page, once each ---------- */
-let tip=null,tipWait=500,flags={};
-const cell=()=>1/G.page.n,find=k=>alive().find(e=>e.kind==k),clip=v=>Math.min(.97,Math.max(.03,v));
-const line=(x0,y0,x1,y1)=>[[clip(x0),clip(y0)],[clip(x1),clip(y1)]];
-const across=(e,tilt=.28)=>{const c=cell(),w=(e.w/2+.15)*c;return line(e.x-w,e.y+c*tilt,e.x+w,e.y-c*tilt)};
-// near an edge the ring slides inward rather than flattening, so it still reads as a circle
-const ring=(x,y,r)=>{const fit=v=>Math.min(.98-r,Math.max(.02+r,v)),cx=fit(x),cy=fit(y);return Array.from({length:25},(_,i)=>[cx+r*Math.sin(i/24*6.2832),cy-r*Math.cos(i/24*6.2832)])};
-const around=e=>e&&[ring(e.x,e.y,cell()*Math.max(e.w,e.h)*.62)];
-const cross=e=>e&&[across(e,.42),across(e,-.42)];
-const vee=e=>{if(!e)return;const c=cell(),y=e.y+c*(e.y+c*1.1<1?.8:-.8);
- return[[[clip(e.x-c*.45),clip(y-c*.25)],[clip(e.x),clip(y+c*.25)],[clip(e.x+c*.45),clip(y-c*.25)]]]};
-const emptySpot=()=>{const n=G.page.n;for(let r=n-1;r>=0;r--)for(let c=0;c<n;c++)if(!alive().some(e=>c+1>e.c&&c<e.c+e.w&&r>=e.r&&r<e.r+e.h))return[ring((c+.5)/n,(r+.5)/n,.34/n)];return[ring(.5,.85,.1)]};
-const pairLine=()=>{const a=find('fish');if(!a)return;const b=alive().find(e=>e.id==a.pair)||a,[l,r]=a.x<b.x?[a,b]:[b,a],c=cell();return[line(l.x-c*.55,l.y+c*.12,r.x+c*.55,r.y-c*.12)]};
-const one=k=>()=>{const e=find(k);return e&&[across(e)]},ringOn=k=>()=>around(find(k));
-let good=0; // ms left in which the last doodle is worth keeping
-const ready=()=>G.stamps.some(s=>s&&!(s.cd>0)&&G.ink>=s.ink*CFG.stampCost);
-// k, words (10 at most), when it applies, what to draw, which button to wiggle (ui), when it is done
-const TIPS=[
- {k:'slash',t:'Slash through both fish!',when:()=>G.wave==1&&find('fish'),g:pairLine,done:()=>flags.hit||!find('fish'),life:40000},
- {k:'wind',t:'It says "!" Strike now for a crit!',when:()=>alive().some(e=>e.wind>0&&!e.move),g:()=>{const e=alive().find(e=>e.wind>0&&!e.move);return e&&[across(e)]},done:()=>flags.crit,life:6000},
- {k:'shot',t:'Incoming! Slash it before it lands!',when:()=>G.shots.some(s=>s.t>0),g:()=>{const s=G.shots.find(s=>s.t>0);return s&&[line(clip(s.x-.12),clip(s.y+.05),clip(s.x+.12),clip(s.y-.05))]},done:()=>flags.cut,life:9000},
- {k:'parry',t:'Low on ink? Tap when the ring turns yellow!',when:()=>G.wave>1&&G.ink<1.8&&alive().some(e=>e.wind>0&&!e.move?.shots),done:()=>flags.parry,life:16000},
- {k:'keep',t:'Good one! Tap a stamp to keep that doodle.',ui:'.stamp',when:()=>G.wave>2&&good>0&&G.stamps.every(s=>!s),done:()=>G.stamps.some(Boolean),life:9000},
- {k:'stamp',t:'Tap your stamp: it aims itself and hits harder!',ui:'.stamp.full',when:()=>ready()&&alive().some(e=>e.wind>0),done:()=>flags.stamp,life:9000},
- {k:'ghost',t:'Its bubble blocks one hit. Hit twice!',when:()=>find('ghost'),g:()=>cross(find('ghost')),done:()=>!find('ghost')||find('ghost').hp<find('ghost').max},
- {k:'crab',t:'Claw blocks lines. Circle the crab!',when:()=>find('crab'),g:ringOn('crab'),done:()=>!find('crab')||!find('crab').guard},
- {k:'puffer',t:'Pop the puffball before it bursts!',when:()=>find('puffer'),g:one('puffer'),done:()=>!find('puffer')},
- {k:'urchin',t:'Spiky! Circle it, never slash it.',when:()=>find('urchin'),g:ringOn('urchin'),done:()=>!find('urchin')||find('urchin').trap>0},
- {k:'mug',t:'Strike when he peeks out of the mug!',when:()=>find('mug'),g:()=>{const e=find('mug');return e&&!e.hide&&[across(e)]},done:()=>!find('mug')||find('mug').hp<find('mug').max},
- {k:'loop',t:'Circle a monster to trap it!',when:()=>G.wave>1&&alive().length,g:()=>around(alive()[0]),done:()=>flags.loop&&flags.hit},
- {k:'cast',t:`Press Cast yourself: hits ${Math.round((CFG.quick-1)*100)}% harder than waiting!`,ui:'#cast',when:()=>G.wave>1&&G.casts>3&&G.strokes.length,done:()=>flags.quick,life:16000},
- {k:'corner',t:'Sharp corners throw sparks. Try a V!',when:()=>G.wave>1&&alive().length,g:()=>vee(alive()[0]),done:()=>flags.corner},
- {k:'shield',t:'An empty circle makes a shield!',when:()=>G.wave>1&&G.hp<G.maxHp&&!G.sh&&!(G.shCd>0),g:emptySpot,done:()=>G.sh>0},
- {k:'cross',t:'Cross two lines. BOOM!',when:()=>G.wave>2&&alive().length,g:()=>cross(alive()[0]),done:()=>flags.cross}];
-function hideTip(){$('#nib').hidden=true;G.guide=null;point('')}
+/* ---------- the tutorial: Nib and the button to press (lessons.js decides, render.js stops time) ---------- */
 let pointed='';
 function point(ui){if(ui==pointed)return;pointed=ui;document.querySelectorAll('.want').forEach(b=>b.classList.remove('want'));if(ui)document.querySelector(ui)?.classList.add('want')}
-function endTip(){if(!tip)return;save('hints',{...load('hints',{}),[tip.k]:1});tip=null;tipWait=1800;hideTip()}
-function tips(dt,now){
- if(G.state!='play'||G.noTips)return hideTip();
- if(tip){if(tip.done()||(tip.age+=dt)>(tip.life||14000))return endTip()}
- else{if((tipWait-=dt)>0)return;const seen=load('hints',{}),next=!seen.off&&TIPS.find(h=>!seen[h.k]&&h.when());
-  if(!next){tipWait=400;return}
-  flags={};tip={...next,age:0};$('#say').textContent=tip.t;$('#notips').hidden=tip.k!='slash'}
- $('#nib').hidden=false;const g=tip.g?.();G.guide=g?{strokes:g}:null;point(tip.ui||'');
- still($('#nibc'),nib('happy',.76),now)}
+let placed='';
+// the bubble goes to the bottom when up top it would cover the target or the guide
+function place(n,words){
+ const f=focus(),key=[words,V.W,V.H,$('#notips').hidden,$('#skiptip').hidden,f?.map(v=>Math.round(v*20))].join();
+ if(key==placed)return;placed=key;n.classList.remove('low');if(!f)return;
+ const y0=V.by+f[1]*V.S-18,y1=V.by+f[3]*V.S+18, /* 18 px for the hole's border */
+ covers=()=>Math.max(0,Math.min(n.offsetTop+n.offsetHeight,y1)-Math.max(n.offsetTop-12,y0)),top=covers();
+ if(top){n.classList.add('low');if(covers()>=top)n.classList.remove('low')}}
+function lessonView(now){
+ const L=G.state=='play'&&G.lesson,n=$('#nib');
+ if(!L){n.hidden=true;G.guide=null;placed='';return point('')}
+ n.hidden=false;
+ const words=L.done?L.praise:L.wrong&&L.no||L.say,g=!L.done&&L.g();
+ if($('#say').textContent!=words)$('#say').textContent=words;
+ $('#skiptip').hidden=L.done||L.age<8000;$('#notips').hidden=L.done||!(L.first||L.age>=8000);
+ G.guide=g?{strokes:g}:null;
+ point(L.done?'':L.ui||(!settings.auto&&G.aid==null&&G.strokes.length?'#cast':''));
+ place(n,words);
+ still($('#nibc'),nib(L.done?'cheer':'happy',.76),now)}
 
 /* ---------- HUD ---------- */
 let cache={},inkShown=1,scoreShown=0;
@@ -329,40 +308,40 @@ export function ui(dt=16){
  const has=G.strokes.some(s=>s.length>1),fill=G.idle!=null&&G.aid==null?1-G.idle/CFG.idle:0;
  set('fill',Math.round(Math.max(0,Math.min(1,fill))*100),v=>{const f=$('#cast .fill').style;f.width=v+'%';f.borderRightWidth=v?'3px':'0'});
  set('idle',!has,v=>$('#cast').classList.toggle('idle',v));
- if(G.state=='play')good=Math.max(0,good-dt);
  // a good doodle and a free stamp, or a stamp that would stop a big move right now: show it
- set('hint',good>0&&G.stamps.some(s=>!s)?'keep':ready()&&alive().some(e=>e.wind>0&&e.move?.stop)?'use':'',v=>$('#bar').dataset.hint=v);
- stamps();tips(dt,now)}
+ set('hint',G.lesson?'':good>0&&G.stamps.some(s=>!s)?'keep':ready()&&alive().some(e=>e.wind>0&&e.move?.stop)?'use':'',v=>$('#bar').dataset.hint=v);
+ stamps();
+ if(G.state=='play')lessonStep(dt);
+ lessonView(now)}
 
 let dryAt=0;
+const buzz=ms=>{if(settings.vibe&&navigator.userActivation?.hasBeenActive!==false)navigator.vibrate?.(ms)};
 export function initUI(){
  skin();theme(THEMES[0]);applySettings();
  $('#pause').innerHTML=icon('pause',24);$('#clear').innerHTML=icon('eraser',32);
  $('#cast .lbl').innerHTML=icon('cast',30)+'Cast!<small>+'+Math.round((CFG.quick-1)*100)+'%</small>';
  $('#pause').onclick=e=>{togglePause();if(e.detail)e.currentTarget.blur()};
- $('#skiptip').onclick=endTip;
- $('#notips').onclick=()=>{save('hints',{off:1});tip=null;hideTip()};
+ $('#skiptip').onclick=skipLesson;
+ $('#notips').onclick=()=>{save('hints',{off:1});G.lesson=null};
  $('#ov').onclick=e=>{const b=e.target.closest('[data-go]');if(b&&acts[b.dataset.go]){sfx.tap();acts[b.dataset.go](b)}};
  wireStamps();
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 
  on('toast',(m,big)=>{if(!/^Page \d+/.test(m))toast(m,big)}); // the page tab and the boss bar already say this
  on('wave',page=>{record(b=>page.es.forEach(e=>b.met[e.kind]=1));
-  // a tip left over from the last page would sit in the way of the new page's own tip
-  if(tip?.age>3000&&G.wave>1)endTip();else tip=null;tipWait=500;
   if(G.wave==1){top=null;scoreShown=0;cache={}}});
  on('kill',e=>record(b=>b.popped[e.kind]=(b.popped[e.kind]||0)+1));
- on('cast',a=>{if(a.stamp)flags.stamp=true;else if(a.hits>1)good=3500;if(a.quick)flags.quick=true;
-  flags.hit||=a.hits>0;flags.loop||=a.loops?.length>0;flags.corner||=a.corners?.length>0;flags.cross||=a.cross?.length>0;
-  // a move the player already made on their own needs no tip
-  const did={corner:a.corners?.length,cross:a.cross?.length,loop:a.loops?.length&&a.hits,shield:a.loops?.length&&G.sh},seen=load('hints',{}),news=Object.keys(did).filter(k=>did[k]&&!seen[k]&&tip?.k!=k);
-  if(news.length)save('hints',{...seen,...Object.fromEntries(news.map(k=>[k,1]))});
+ on('cast',a=>{
   if(a.hits>0&&(!top||a.hits>top.hits||(a.hits==top.hits&&a.len>top.len)))top={hits:a.hits,len:a.len,strokes:a.strokes.map(s=>s.map(p=>[p[0],p[1]])),
    page:{...G.page,es:G.page.es.filter(e=>!(e.dt>300)).map(e=>({...e,mv:0,fl:e.fl>.15?.3:0,dt:e.dead?110:0}))}}}); // the page as the ink landed, for the shared picture
- on('crit',()=>flags.crit=true);on('cut',()=>flags.cut=true);on('parry',(e,x,y,s)=>{flags[s?'cut':'parry']=true;kick($('#ink'),'gain')});
+ on('parry',()=>{kick($('#ink'),'gain');buzz(20)});
+ on('lesson',()=>{$('#toast').className='';sfx.freeze()});
+ on('learned',()=>sfx.learn());
+ on('fizzle',()=>{if(G.lesson)G.lesson.wrong=true;kick($('#nib .bubble'),'shake');sfx.fizzle()});
  on('pick',showPick);
- on('over',()=>{tip=null;hideTip();setTimeout(showOver,settings.calm?200:900)});
+ on('over',()=>{lessonView();setTimeout(showOver,settings.calm?200:900)});
  on('found',m=>{record(b=>{if(!b.found.includes(m.k))b.found.push(m.k)});note(`${icon('m_'+m.k,30)}<b>Secret found: ${m.n}!</b>`,true)});
- on('hurt',(e,blocked)=>{kick($('#hearts'),'hit');if(settings.vibe&&navigator.userActivation?.hasBeenActive!==false)navigator.vibrate?.(blocked?25:[50,40,50])});
+ on('hurt',(e,blocked)=>{kick($('#hearts'),'hit');buzz(blocked?25:[50,40,50])});
+ on('crit',()=>buzz(12));on('stop',()=>buzz([20,30,60]));
  on('dry',()=>{const now=performance.now();if(now-dryAt<900)return;dryAt=now;kick($('#ink'),'shake');toast('Out of ink! Tap a yellow ring to win some')});
  showMenu()}

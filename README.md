@@ -13,4 +13,4 @@ Deploy: `.github/workflows/pages.yml` publishes to GitHub Pages.
 
 Music: written with [ACE Music](https://acemusic.ai) V1 Flash and performed by [YuE2](https://huggingface.co/m-a-p/YuE2-3B), both AI models run locally. YuE2 is licensed CC BY-NC 4.0, so treat the music as non-commercial.
 
-Checks: `node dev/grammar.test.mjs` and `node dev/sim.mjs` (bots play full runs).
+Checks: `node dev/grammar.test.mjs`, `node dev/lessons.test.mjs` (the tutorial) and `node dev/sim.mjs` (bots play full runs).

@@ -25,7 +25,7 @@ const LOOPS={title:47.8089,notebook:37.1506,graph:39.78546,kraft:49.91583,night:
 let want='',playing=null; // {s: source, g: gain}
 async function music(){
  const a=A.ac,t=a.currentTime,k=!settings.music?'':!G.page||G.state=='menu'||G.state=='over'?'title':G.page.boss?'boss':G.page.theme.k;
- playing?.g.gain.setTargetAtTime(G.state=='pause'?LOUD*.4:LOUD,t,.25);
+ playing?.g.gain.setTargetAtTime(G.state=='pause'||G.lesson?LOUD*.4:LOUD,t,.25);
  if(k==want)return;want=k;
  if(playing){playing.g.gain.setTargetAtTime(0,t,.25);playing.s.stop(t+1.5);playing=null}
  if(!k)return;

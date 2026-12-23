@@ -5,7 +5,7 @@ export const CFG={
  wind:1700,crit:2,stagger:2500,                  // hit during wind-up = crit + attack pushed back
  windMax:2,                                      // ordinary monsters winding up at once: more is noise
  throw:900,tell:2700,need:1,daze:2200,dazeDmg:1.5, // bosses: warning before a throw / a big move, damage that stops it, stun after that
- parry:380,parryInk:.8,parryShot:.4,parryHit:1,   // a tap this late (ms before the ring closes) blocks: free, wins ink; a thrown thing goes back
+ parry:500,parryInk:.8,parryShot:.4,parryHit:1,   // a tap this late (ms before the ring closes) blocks: free, wins ink; a thrown thing goes back
  shot:2700,shotR:.075,                           // a thrown thing lands after this long; ink this close breaks it
  dmg:{line:.2,lineIn:1.1,spark:.6,burst:1.6,beam:1.2},
  cap:{corners:6,cross:4,loops:3,beams:3},        // features counted per cast
