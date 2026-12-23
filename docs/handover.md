@@ -1,6 +1,6 @@
 # Handover
 
-**Status (2026-12-23):** live on GitHub Pages: the overhaul, the bosses round, the tutorial that stops time, real sound effects. Committed here but **not published**: unlimited mode after page 20 with four new monsters and three new bosses. Spec and file contracts: `docs/DESIGN.md`.
+**Status (2026-12-23):** live on GitHub Pages: the overhaul, the bosses round, the tutorial that stops time, real sound effects. Published too: unlimited mode after page 20 with four new monsters and three new bosses. Spec and file contracts: `docs/DESIGN.md`.
 
 ## Newest: page 20, then unlimited (2026-12-23)
 - Owner's choice: no big ending. Beating page 20 shows one short screen ("You did it!", the shadows of what waits), gives all hearts back and goes on without end. Highest page is saved page by page and shown on the title, with "New highest page!" in play.
