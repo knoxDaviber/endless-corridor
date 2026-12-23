@@ -9,11 +9,13 @@
  <header id="top">
   <div class="r1">
    <div id="hearts" class="cut white" role="img" aria-label="Hearts"></div>
-   <div id="pageTab" class="cut cream"><small>Page</small><b id="wv">1</b></div>
    <div id="scorebox"><b id="score" aria-label="Score">0</b><span id="combo" class="cut orange" hidden></span></div>
    <button id="pause" class="btn white" aria-label="Pause"></button>
   </div>
-  <ul id="stk" aria-label="Your stickers"></ul>
+  <div class="r2">
+   <div id="pageTab" class="cut cream"><small>Page</small><b id="wv">1</b></div>
+   <ul id="stk" aria-label="Your stickers"></ul>
+  </div>
  </header>
  <main id="stage">
   <canvas id="c" aria-label="Game page. Draw on it to cast spells."></canvas>
@@ -30,9 +32,9 @@
   </div>
   <div class="acts">
    <button id="clear" class="btn pink" aria-label="Erase drawing"></button>
-   <button id="cast" class="btn yellow"><i class="fill"></i><span class="lbl">Cast!</span><em id="pv" hidden></em></button>
-   <button class="btn cream stamp" data-i="0"><canvas></canvas><i>1</i></button>
-   <button class="btn cream stamp" data-i="1"><canvas></canvas><i>2</i></button>
+   <button id="cast" class="btn yellow"><i class="clip"><i class="fill"></i></i><span class="lbl">Cast!</span></button>
+   <button class="stamp" data-i="0"><canvas></canvas><i>1</i></button>
+   <button class="stamp" data-i="1"><canvas></canvas><i>2</i></button>
   </div>
  </footer>
 </div>

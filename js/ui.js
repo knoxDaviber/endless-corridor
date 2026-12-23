@@ -3,7 +3,6 @@ import {G,settings,saveSettings,load,save,maxInk,sticker} from './state.js';
 import {CFG,KINDS,STICKERS,GRAMMAR,MASTERS} from './config.js';
 import {on} from './bus.js';
 import {newGame,stamp,keepStamp,pickSticker,alive} from './combat.js';
-import {preview} from './spells.js';
 import {plen} from './util.js';
 import {PAL,THEMES} from './art/palette.js';
 import {drawMonster} from './art/monsters.js';
@@ -23,9 +22,9 @@ function skin(){
  for(const[k,v]of Object.entries(PAL))cssVar(k,v);
  const P=THEMES[0];cssVar('paper',P.paper);cssVar('pshadow',P.shadow);cssVar('margin',P.margin);
  cssVar('ruled',url(`width='8' height='30'><rect y='27' width='8' height='2' fill='${P.line}'/>`));
- // pencil doodles in the title page's blank spots: heart, paper plane, cloud, smiley
- cssVar('scrawls',[['M22 37C5 25 6 9 15 9c5 0 7 5 7 7 0-2 2-7 7-7 9 0 10 16-7 28z','13% 5%'],['M4 22 40 6 30 38 21 28zM21 28 40 6','90% 8%'],
-  ['M10 32a7 7 0 0 1 1-14 10 10 0 0 1 19-2 8 8 0 0 1 3 16z','15% 41%'],['M22 6a16 16 0 1 0 .1 0M15 17v3M29 17v3M14 27q8 8 16 0','91% 31%']]
+ // pencil doodles in the title page's blank spots: heart, paper plane, cloud
+ cssVar('scrawls',[['M22 37C5 25 6 9 15 9c5 0 7 5 7 7 0-2 2-7 7-7 9 0 10 16-7 28z','13% 5%'],['M4 22 40 6 30 38 21 28zM21 28 40 6','94% 3%'],
+  ['M10 32a7 7 0 0 1 1-14 10 10 0 0 1 19-2 8 8 0 0 1 3 16z','15% 41%']]
   .map(([d,at])=>url(`width='44' height='44' viewBox='0 0 44 44' fill='none' stroke='${PAL.grey}' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'><path d='${d}'/>`)+' no-repeat '+at).join());
  cssVar('stripes',url(`width='9' height='9'><rect width='9' height='9' fill='${PAL.white}'/><path d='M-2 2l4-4M0 9l9-9M7 11l4-4' stroke='${PAL.ink}' stroke-width='2.6'/>`));
 }
@@ -102,15 +101,15 @@ export function showMenu(){
   day=new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
  const o=show('title',`
   <div class="brand"><canvas class="logo" role="img" aria-label="Endless Corridor"></canvas><p class="tagline">Anything you draw is a spell!</p></div>
-  <nav class="menu"><canvas class="nibhome" aria-hidden="true"></canvas>
-   ${btn('play','green huge',icon('play',34)+'<b>Play</b>','data-focus')}
+  <nav class="menu"><div class="perch"><canvas class="nibhome" aria-hidden="true"></canvas>${btn('play','green huge',icon('play',42)+'<b>Play</b>','data-focus')}</div>
    ${btn('daily','sky',icon('daily',34)+`<span><b>Daily Page</b><small>${day} · ${db?'best '+fmt(db):'not played yet'}</small></span>`)}
    <div class="duo">${btn('book','pink',icon('book',30)+'<b>Doodlebook</b>')}${btn('settings','white',icon('gear',30)+'<b>Settings</b>')}</div></nav>
-  <p class="cut yellow note"><i class="tape"></i>${best.score?`Best: page ${best.wave} · ${fmt(best.score)} points`:'Your first page is waiting!'}</p>
+  <p class="cut cream note"><i class="tape"></i>${best.score?`Best: page ${best.wave} · ${fmt(best.score)} points`:'Your first page is waiting!'}</p>
   <canvas class="parade" aria-hidden="true"></canvas>`,
   {play:()=>start(false),daily:()=>start(true),book:()=>showBook(showMenu),settings:()=>showSettings(showMenu)});
  paint(o.querySelector('.logo'),(x,w,h,now)=>{x.translate(w/2,h/2);drawLogo(x,Math.min(w,h*2)*.96,settings.calm?0:now)});
- paint(o.querySelector('.nibhome'),nib('happy',.78));
+ // shoes on the bottom edge of his canvas, which sits on top of Play
+ paint(o.querySelector('.nibhome'),(x,w,h,now)=>{const s=h*.84;x.translate(w/2,h-s/2-3);drawNib(x,'idle',s,settings.calm?0:now)}); // 'idle' is the pose that does not hop
  paint(o.querySelector('.parade'),parade)}
 
 /* ---------- sticker pick ---------- */
@@ -121,12 +120,12 @@ function showPick(ids){
  G.guide=null;const own=Object.keys(G.stickers),opened=performance.now();
  const cards=ids.map((id,i)=>{const s=STICKERS[id],lv=sticker(id),mate=s.t!='heal'&&own.find(o=>o!=id&&STICKERS[o].t==s.t);
   const pips=s.max?`<span class="pips" role="img" aria-label="Level ${lv+1} of ${s.max}">${Array.from({length:s.max},(_,j)=>`<i class="${j<lv?'on':j==lv?'next':''}"></i>`).join('')}</span>`:'';
-  return btn('take','white card',`${disc(id,50)}<span class="txt"><b>${s.n}</b><span>${s.d}</span>${pips}${mate?`<em class="combo-hint">Combos with ${STICKERS[mate].n}!</em>`:''}</span>`,`data-id="${id}" style="--i:${i}"`)}).join('');
+  return btn('take','white card',`${disc(id,88)}<span class="txt"><b>${s.n}</b><span>${s.d}</span>${pips}${mate?`<em class="combo-hint">Combos with ${STICKERS[mate].n}!</em>`:''}</span>`,`data-id="${id}" style="--i:${i}"`)}).join('');
  const o=show('pick',`<h2 class="cut yellow head" tabindex="-1" data-focus>Pick a sticker!</h2><div class="cards">${cards}</div>`,{take:b=>{
   if(performance.now()-opened<450)return; // a stroke that was still coming down must not pick for you
   o.querySelectorAll('.card').forEach(c=>{c.classList.add(c==b?'take':'drop');c.style.pointerEvents='none'});sfx.peel();
   setTimeout(()=>{if(screen!='pick')return;fresh=b.dataset.id;hide();pickSticker(fresh)},settings.calm?0:480)}});
- o.classList.add('see')}
+}
 
 /* ---------- doodlebook ---------- */
 const book=()=>{const b=load('book',{});return{met:b.met||{},popped:b.popped||{},found:b.found||[]}};
@@ -140,8 +139,10 @@ function showBook(back){
   spells:()=>GRAMMAR.map(g=>spell('g_',g)).join(''),
   secrets:()=>`<p class="count">Secret doodles found: ${MASTERS.filter(m=>B.found.includes(m.k)).length} of ${MASTERS.length}</p>`+MASTERS.map(m=>B.found.includes(m.k)?spell('m_',m)
    :`<article class="cut white entry"><span class="q">?</span><div><h3>Still a secret</h3><p>${HINT[m.k]}</p></div></article>`).join(''),
-  monsters:()=>`<p class="count">Monsters met: ${Object.keys(KINDS).filter(k=>B.met[k]).length} of ${Object.keys(KINDS).length}</p>`+Object.entries(KINDS).map(([k,v])=>{const met=B.met[k];
-   return`<article class="cut white beast"><canvas data-m="${k}" role="img" aria-label="${met?v.n:'Unknown monster'}"></canvas><h3>${met?v.n:'???'}</h3>${met?`<p>${v.d}</p><small>Popped ${B.popped[k]||0}</small>`:''}</article>`}).join('')};
+  monsters:()=>{const all=Object.entries(KINDS),met=all.filter(([k])=>B.met[k]),rest=all.filter(([k])=>!B.met[k]);
+   return`<p class="count">Monsters met: ${met.length} of ${all.length}</p>`+met.map(([k,v])=>
+    `<article class="cut cream beast"><canvas data-m="${k}" role="img" aria-label="${v.n}"></canvas><div><h3>${v.n}</h3><p>${v.d}</p><small>Popped ${B.popped[k]||0}</small></div></article>`).join('')+
+    (rest.length?`<div class="slots">${rest.map(([k])=>`<article class="slot"><canvas data-m="${k}" role="img" aria-label="Unknown monster"></canvas><span>???</span></article>`).join('')}</div>`:'')}};
  const tabs=[['spells','Spells','sky'],['secrets','Secrets','lilac'],['monsters','Monsters','green']];
  const o=show('book',`<div class="bookhead">${btn('back','white',icon('back',26),'aria-label="Back" data-focus')}<h2>Doodlebook</h2></div>
   <div class="tabs" role="tablist">${tabs.map(([k,n,c])=>`<button class="tab ${c}" role="tab" aria-selected="${tab==k}" data-go="tab" data-k="${k}">${n}</button>`).join('')}</div>
@@ -151,7 +152,7 @@ function showBook(back){
   paint(c,(x,w,h,now)=>pen(x,q.i,w,h,settings.calm?1:Math.min(1,(now+i*400)%3000/1900)))});
  o.querySelectorAll('canvas[data-m]').forEach(c=>{const k=c.dataset.m;paint(c,(x,w,h)=>{const e=model(k),s=Math.min(w/(e.w+.6),h/(e.h+.6));
   x.translate(w/2,h/2+s*.06);drawMonster(x,e,s,0,{flat:true,theme:THEMES[0]});
-  if(!B.met[k]){x.globalCompositeOperation='source-in';x.setTransform(1,0,0,1,0,0);x.fillStyle=PAL.ink;x.fillRect(0,0,c.width,c.height);x.globalCompositeOperation='source-over'}})})}
+  if(!B.met[k]){x.globalCompositeOperation='source-in';x.setTransform(1,0,0,1,0,0);x.fillStyle=PAL.grey;x.fillRect(0,0,c.width,c.height);x.globalCompositeOperation='source-over'}})})}
 
 /* ---------- settings and pause ---------- */
 const SET=[['sound','Sound','Pops, scribbles and booms'],['music','Music','A little tune while you play'],['shake','Screen shake','Wobble when you get hit'],
@@ -161,17 +162,16 @@ function showSettings(back){
  const o=show('settings',`<h2 class="cut yellow head">Settings</h2>${sheet(rows+btn('tips','cream','Show the tips again')+btn('back','green',icon('back',24)+'<b>Done</b>','data-focus'),3)}`,{
   set:b=>{const k=b.dataset.k;settings[k]=!settings[k];saveSettings();applySettings();b.setAttribute('aria-checked',!!settings[k]);b.textContent=settings[k]?'On':'Off'},
   tips:b=>{save('hints',{});b.textContent='Tips are back!'},back},back);
- if(G.state=='pause')o.classList.add('see')}
+}
 
 let resumeTo='play';
 function showPause(){
- const mine=Object.entries(G.stickers).map(([k,l])=>`<li>${disc(k,24)}<span><b>${STICKERS[k].n}${l>1?' x'+l:''}</b><br>${STICKERS[k].d}</span></li>`).join('');
+ const mine=Object.entries(G.stickers).map(([k,l])=>`<li>${disc(k,34)}<span><b>${STICKERS[k].n}${l>1?' x'+l:''}</b><br>${STICKERS[k].d}</span></li>`).join('');
  const o=show('pause',`<h2 class="cut yellow head">Paused</h2>${sheet(`<p class="sub">${G.daily?'Daily Page':'Page'} ${G.wave} · ${fmt(G.score)} points</p>
   ${btn('resume','green',icon('play',28)+'<b>Keep drawing</b>','data-focus')}
   <div class="duo slim">${btn('book','pink',icon('book',24)+'Doodlebook')}${btn('settings','white',icon('gear',24)+'Settings')}</div>
   ${mine?`<ul class="mine">${mine}</ul>`:''}${btn('quit','cream','Quit to title')}`,2)}`,
-  {resume,book:()=>showBook(showPause),settings:()=>showSettings(showPause),quit:showMenu});
- o.classList.add('see')}
+  {resume,book:()=>showBook(showPause),settings:()=>showSettings(showPause),quit:showMenu})}
 export function pause(){if(G.state!='play'&&G.state!='turn')return;resumeTo=G.state;G.state='pause';showPause()}
 export function resume(){if(G.state!='pause')return;hide();G.state=resumeTo}
 export function togglePause(){if(goBack)return goBack();G.state=='pause'?resume():pause()}
@@ -186,14 +186,13 @@ function showOver(){
  import('./render.js').then(R=>snapshot=R.snapshot).catch(()=>{});
  const secrets=MASTERS.filter(m=>G.found.includes(m.k));
  const o=show('over',`<h2 class="cut yellow head" tabindex="-1" data-focus>Scribbled out!</h2>
-  <div class="hero"><canvas aria-hidden="true"></canvas>${isNew?'<p class="ribbon">New best!</p>':'<p class="sub">Sharpen up and try again!</p>'}</div>
-  ${sheet(`<div class="stats"><div class="cut sky"><b>${G.wave}</b><small>page</small></div><div class="cut yellow"><b>${fmt(G.score)}</b><small>score</small></div><div class="cut pink"><b>${G.kills}</b><small>popped</small></div></div>
+  <div class="hero"><canvas aria-hidden="true"></canvas>${isNew?'<p class="ribbon">New best!</p>':'<div class="bubble"><p>Sharpen up and try again!</p></div>'}</div>
+  ${sheet(`<div class="stats"><div class="cut yellow total"><b>${fmt(G.score)}</b><small>score</small></div><div class="cut sky"><b>${G.wave}</b><small>${G.wave==1?'page':'pages'}</small></div><div class="cut pink"><b>${G.kills}</b><small>popped</small></div></div>
    ${top?'<figure class="shot"><i class="tape"></i><canvas class="bestd" role="img" aria-label="Your best drawing"></canvas><figcaption>Your best doodle</figcaption></figure>':''}
-   ${secrets.length?`<ul class="chips" aria-label="Secrets found">${secrets.map(m=>`<li>${icon('m_'+m.k,20)}${m.n}</li>`).join('')}</ul>`:''}
+   ${secrets.length?`<p class="sub">Secrets found</p><ul class="chips" aria-label="Secrets found">${secrets.map(m=>`<li>${icon('m_'+m.k,20)}${m.n}</li>`).join('')}</ul>`:''}
    ${btn('again','green',icon('play',28)+'<b>Play again</b>')}
    <div class="duo slim">${btn('share','sky',icon('share',24)+'<span>Share</span>','aria-label="Share a picture"')}${btn('menu','white','Menu')}</div>`,5)}`,
   {again:()=>start(G.daily),menu:showMenu,share});
- o.classList.add('see');
  paint(o.querySelector('.hero canvas'),nib(isNew?'cheer':'ouch',.72));
  if(top)paint(o.querySelector('.bestd'),(x,w,h)=>thumb(x,top.strokes,w,h,THEMES[0].pen,4,12))}
 function share(b){
@@ -222,23 +221,39 @@ function wireStamps(){
   b.onpointerup=b.onpointerleave=b.onpointercancel=()=>clearTimeout(t);
   b.onclick=e=>{if(!(held&&e.detail)){pressStamp(i);kick(b,'hold')}held=false;if(e.detail)b.blur()};
   b.oncontextmenu=e=>e.preventDefault()})}
+function perforated(x,w,h){
+ const m=2,r=3.3,nx=Math.round((w-2*m)/10),ny=Math.round((h-2*m)/10),dx=(w-2*m)/nx,dy=(h-2*m)/ny,P=Math.PI;
+ x.beginPath();x.moveTo(m,m);
+ for(let i=0;i<nx;i++)x.arc(m+dx*(i+.5),m,r,P,0,true);x.lineTo(w-m,m);
+ for(let i=0;i<ny;i++)x.arc(w-m,m+dy*(i+.5),r,-P/2,P/2,true);x.lineTo(w-m,h-m);
+ for(let i=nx-1;i>=0;i--)x.arc(m+dx*(i+.5),h-m,r,0,P,true);x.lineTo(m,h-m);
+ for(let i=ny-1;i>=0;i--)x.arc(m,m+dy*(i+.5),r,P/2,-P/2,true);
+ x.closePath()}
+let hatch;
+const stripes=()=>{const c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=9;
+ x.fillStyle=PAL.white;x.fillRect(0,0,9,9);x.strokeStyle=PAL.ink;x.lineWidth=2.6;x.stroke(new Path2D('M-2 2l4-4M0 9l9-9M7 11l4-4'));return c};
 function stamps(){
  document.querySelectorAll('.stamp').forEach((b,i)=>{const s=G.stamps[i],c=b.querySelector('canvas'),cd=s?Math.ceil(s.cd/CFG.stampCd*48)/48:0,
   key=`${cd}/${c.clientWidth}x${c.clientHeight}/${themeK}`;
   if(cache['s'+i]===s&&cache['k'+i]===key)return;cache['s'+i]=s;cache['k'+i]=key;
   b.setAttribute('aria-label',s?`Stamp ${i+1}. Tap to use, hold to replace`:`Empty stamp ${i+1}. Tap to keep your last drawing`);
   still(c,(x,w,h)=>{
-   if(!s){x.strokeStyle=PAL.goldD;x.lineWidth=3;x.lineCap='round';x.setLineDash([6,6]);x.strokeRect(9,11,w-18,h-22);x.setLineDash([]);
-    x.beginPath();x.moveTo(w/2-8,h/2);x.lineTo(w/2+8,h/2);x.moveTo(w/2,h/2-8);x.lineTo(w/2,h/2+8);x.stroke();return}
-   thumb(x,s.strokes,w,h,THEMES[0].pen,3.5,13);
-   if(cd>0){x.fillStyle=PAL.ink;x.globalAlpha=.5;x.beginPath();x.moveTo(w/2,h/2);x.arc(w/2,h/2,w+h,-1.5708-cd*6.2832,-1.5708);x.fill();x.globalAlpha=1}})})}
+   perforated(x,w,h);x.fillStyle=PAL.white;x.fill();
+   x.save();x.clip();x.fillStyle=PAL.grey;x.fillRect(0,h-8,w,8);x.fillRect(w-7,0,7,h);x.restore(); // the bevel: it can be tapped
+   x.strokeStyle=PAL.ink;x.lineWidth=2.5;x.lineJoin='round';x.stroke();
+   x.fillStyle=PAL.cream;x.fillRect(9,9,w-18,h-18);x.lineWidth=2;if(!s)x.setLineDash([5,5]);x.strokeRect(9,9,w-18,h-18);x.setLineDash([]);
+   if(!s){x.strokeStyle=PAL.goldD;x.lineWidth=3.5;x.lineCap='round';x.beginPath();x.moveTo(w/2-8,h/2);x.lineTo(w/2+8,h/2);x.moveTo(w/2,h/2-8);x.lineTo(w/2,h/2+8);x.stroke();return}
+   thumb(x,s.strokes,w,h,THEMES[0].pen,3.5,15);
+   if(cd>0){x.save();perforated(x,w,h);x.clip();x.beginPath();x.moveTo(w/2,h/2);x.arc(w/2,h/2,w+h,-1.5708-cd*6.2832,-1.5708);x.closePath();
+    x.globalAlpha=.85;x.fillStyle=x.createPattern(hatch||=stripes(),'repeat');x.fill();x.globalAlpha=1;x.lineWidth=2.5;x.stroke();x.restore()}})})}
 
 /* ---------- first-run tips: Nib shows a stroke on the real page, once each ---------- */
 let tip=null,tipWait=500,flags={};
 const cell=()=>1/G.page.n,find=k=>alive().find(e=>e.kind==k),clip=v=>Math.min(.97,Math.max(.03,v));
 const line=(x0,y0,x1,y1)=>[[clip(x0),clip(y0)],[clip(x1),clip(y1)]];
 const across=(e,tilt=.28)=>{const c=cell(),w=(e.w/2+.15)*c;return line(e.x-w,e.y+c*tilt,e.x+w,e.y-c*tilt)};
-const ring=(x,y,r)=>Array.from({length:25},(_,i)=>[clip(x+r*Math.sin(i/24*6.2832)),clip(y-r*Math.cos(i/24*6.2832))]);
+// near an edge the ring slides inward rather than flattening, so it still reads as a circle
+const ring=(x,y,r)=>{const fit=v=>Math.min(.98-r,Math.max(.02+r,v)),cx=fit(x),cy=fit(y);return Array.from({length:25},(_,i)=>[cx+r*Math.sin(i/24*6.2832),cy-r*Math.cos(i/24*6.2832)])};
 const around=e=>e&&[ring(e.x,e.y,cell()*Math.max(e.w,e.h)*.62)];
 const cross=e=>e&&[across(e,.42),across(e,-.42)];
 const vee=e=>{if(!e)return;const c=cell(),y=e.y+c*(e.y+c*1.1<1?.8:-.8);
@@ -271,7 +286,7 @@ function tips(dt,now){
  still($('#nibc'),nib('happy',.76),now)}
 
 /* ---------- HUD ---------- */
-let cache={},inkShown=1,scoreShown=0,previewAt=0;
+let cache={},inkShown=1,scoreShown=0;
 const set=(k,v,f)=>{if(cache[k]!==v){cache[k]=v;f(v)}};
 export function ui(dt=16){
  if(screen=='title'){G.state='menu';return} // a game made behind the title must not run
@@ -279,14 +294,14 @@ export function ui(dt=16){
  const now=performance.now(),k=Math.min(1,dt/80);
  if(G.state!='menu')theme(G.page.theme||THEMES[0]);
  set('hp',`${G.hp}/${G.maxHp}/${G.sh}`,()=>{const h=$('#hearts');
-  h.innerHTML=Array.from({length:G.maxHp},(_,i)=>icon(i<G.hp?'heart':'heartEmpty',19)).join('')+(G.sh?icon('shield',19)+(G.sh>1?`<b>${G.sh}</b>`:''):'');
+  h.innerHTML=Array.from({length:G.maxHp},(_,i)=>icon(i<G.hp?'heart':'heartEmpty',24)).join('')+(G.sh?icon('shield',24)+(G.sh>1?`<b>${G.sh}</b>`:''):'');
   h.setAttribute('aria-label',`${G.hp} of ${G.maxHp} hearts${G.sh?`, ${G.sh} shields`:''}`);h.classList.toggle('beat',G.hp==1)});
  set('wave',(G.daily?'d':'')+G.wave,()=>{$('#wv').textContent=G.wave;$('#pageTab small').textContent=G.daily?'Daily':'Page';kick($('#pageTab'),'flip')});
  scoreShown+=Math.abs(G.score-scoreShown)<2?G.score-scoreShown:(G.score-scoreShown)*k;
  set('score',fmt(scoreShown),v=>{const e=$('#score');e.textContent=v;e.classList.toggle('long',v.length>6)});
  set('combo',G.combo>1?G.combo:0,v=>{const c=$('#combo');c.hidden=!v;c.textContent='combo x'+v;kick(c,'pop')});
  set('stk',JSON.stringify(G.stickers),()=>{$('#stk').innerHTML=Object.entries(G.stickers).map(([id,l])=>
-  `<li class="${id==fresh?'new':''}" style="--c:var(--${TAG[STICKERS[id].t]})" title="${STICKERS[id].n}" aria-label="${STICKERS[id].n}, level ${l}">${icon(id,20)}${l>1?`<b>${l}</b>`:''}</li>`).join('');fresh=''});
+  `<li class="${id==fresh?'new':''}" style="--c:var(--${TAG[STICKERS[id].t]})" title="${STICKERS[id].n}" aria-label="${STICKERS[id].n}, level ${l}">${icon(id,30)}${l>1?`<b>${l}</b>`:''}</li>`).join('');fresh=''});
  const boss=G.page.boss&&G.page.es[0];
  let hp=0;if(boss){const parts=boss.fists||boss.arms||[];hp=Math.max(0,(boss.hp+parts.reduce((a,v)=>a+v,0))/(boss.max+parts.length*Math.round(boss.max*(boss.fists?.25:.15))))}
  set('boss',boss?KINDS[boss.kind].n:'',v=>{$('#boss').hidden=!v;$('#bossn').textContent=v});
@@ -303,10 +318,8 @@ export function ui(dt=16){
  set('dry',G.ink<CFG.ink.min,v=>$('#ink').classList.toggle('dry',v));
 
  const has=G.strokes.some(s=>s.length>1),fill=G.idle!=null&&G.aid==null?1-G.idle/CFG.idle:0;
- set('fill',Math.round(Math.max(0,Math.min(1,fill))*100),v=>$('#cast .fill').style.clipPath=`inset(0 ${100-v}% 0 0)`);
+ set('fill',Math.round(Math.max(0,Math.min(1,fill))*100),v=>{const f=$('#cast .fill').style;f.width=v+'%';f.borderRightWidth=v?'3px':'0'});
  set('idle',!has,v=>$('#cast').classList.toggle('idle',v));
- const sig=has?G.strokes.length+':'+G.strokes.reduce((n,s)=>n+s.length,0):'';
- if(cache.sig!==sig&&(!has||now-previewAt>100)){cache.sig=sig;previewAt=now;const t=has?preview(G.strokes):'',p=$('#pv');p.textContent=t;p.hidden=!t}
  stamps();tips(dt,now)}
 
 let dryAt=0;
@@ -323,9 +336,14 @@ export function initUI(){
 
  on('toast',m=>{if(!/^Page \d+/.test(m))toast(m)}); // the page tab and the boss bar already say this
  on('wave',page=>{record(b=>page.es.forEach(e=>b.met[e.kind]=1));
-  if(G.wave==1){top=null;tip=null;tipWait=500;scoreShown=0;cache={}}});
+  // a tip left over from the last page would sit in the way of the new page's own tip
+  if(tip?.age>3000&&G.wave>1)endTip();else tip=null;tipWait=500;
+  if(G.wave==1){top=null;scoreShown=0;cache={}}});
  on('kill',e=>record(b=>b.popped[e.kind]=(b.popped[e.kind]||0)+1));
  on('cast',a=>{flags.hit||=a.hits>0;flags.loop||=a.loops?.length>0;flags.corner||=a.corners?.length>0;flags.cross||=a.cross?.length>0;
+  // a move the player already made on their own needs no tip
+  const did={corner:a.corners?.length,cross:a.cross?.length,loop:a.loops?.length&&a.hits,shield:a.loops?.length&&G.sh},seen=load('hints',{}),news=Object.keys(did).filter(k=>did[k]&&!seen[k]&&tip?.k!=k);
+  if(news.length)save('hints',{...seen,...Object.fromEntries(news.map(k=>[k,1]))});
   if(a.hits>0&&(!top||a.hits>top.hits||(a.hits==top.hits&&a.len>top.len)))top={hits:a.hits,len:a.len,strokes:a.strokes.map(s=>s.map(p=>[p[0],p[1]]))}});
  on('crit',()=>flags.crit=true);
  on('pick',showPick);

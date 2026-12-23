@@ -73,7 +73,7 @@ const HUE={r:[PAL.red,PAL.redD],o:[PAL.orange,PAL.orangeD],y:[PAL.yellow,PAL.yel
 // letters, colours, tilts, lifts, size, middle
 const LINES=[['ENDLESS','roygslp',[-.09,.05,-.04,.08,-.07,.05,-.08],[.03,-.05,.02,0,-.04,.02,-.06],1.12,[-.02,-.82]],
  ['CFRRITOR','syroglpw',[-.06,.04,-.07,.06,-.04,.05,-.06,.07],[0,.03,-.02,.04,-.03,0,.03,-.02],1,[-.43,.76]]];
-const UW=9.45,UH=4.05,CY=.12,W1=.072;                                           // logo box in letter units
+const UW=9.55,UH=4.2,CY=.14,W1=.072;                                           // logo box in letter units
 let LOGO;const shots=new Map();let shotTag='';
 function build(){
  const line=(pts,c,w=W1*.8)=>{c.strokeStyle=PAL.ink;c.lineWidth=w;c.stroke(pts)};
@@ -87,22 +87,22 @@ function build(){
    set.push(L);x+=w*k+gap})});
  const[fish,corridor,last]=[set.find(l=>l.ch=='F'),set.find(l=>l.ch=='T'),set[set.length-1]];
  // O: angry eye, back-fin eyebrow, little fangs
- const brow=piece([[-.56,-.3,1],[-.5,-.63],[-.34,-.7,1],[-.27,-.6,1],[-.13,-.82],[.02,-.85,1],[.07,-.7,1],[.25,-.92],[.46,-.93,1],[.55,-.66,1],[.28,-.5],[-.1,-.42]],'o');
+ const brow=piece([[-.56,-.3,1],[-.5,-.58],[-.34,-.63,1],[-.27,-.56,1],[-.13,-.71],[.02,-.73,1],[.07,-.63,1],[.25,-.77],[.46,-.78,1],[.55,-.6,1],[.28,-.5],[-.1,-.42]],'o');
  fish.draw=(c,b,look)=>{eye(c,0,-.07,.33,{look,brow:-.5,lid:.26,iris:PAL.red,skin:PAL.yellow,pr:.46});
   maw(c,[[-.27,.34],[-.08,.37],[.1,.36],[.27,.31],[.17,.5],[0,.55],[-.17,.51]],[[[-.2,.33],[-.14,.45],[-.08,.34]],[[.07,.34],[.13,.45],[.19,.32]]])};
  // D: the corridor goes on for ever in there
- const room=SHAPE.T[2],R=trace(room),vp=[.04,.01],to=(q,k)=>[vp[0]+(q[0]-vp[0])*k,vp[1]+(q[1]-vp[1])*k,q[2]],frames=[.62,.28].map(k=>trace(room.map(q=>to(q,k))));
+ const room=SHAPE.T[2],R=trace(room),vp=[.04,.01],to=(q,k)=>[vp[0]+(q[0]-vp[0])*k,vp[1]+(q[1]-vp[1])*k,q[2]],door=trace(room.map(q=>to(q,.45)));
  corridor.draw=c=>{c.save();c.clip(R);c.fillStyle=PAL.cream;c.fill(R);
-  [PAL.orange,PAL.ink].forEach((col,i)=>{c.fillStyle=col;c.fill(frames[i]);line(frames[i],c,.032)});
-  c.beginPath();for(const q of[[-.34,-.45],[-.34,.45],[.25,-.28],[.25,.28]]){c.moveTo(q[0],q[1]);const e=to(q,.28);c.lineTo(e[0],e[1])}c.strokeStyle=PAL.ink;c.lineWidth=.032;c.stroke();
-  c.fillStyle=PAL.white;for(const x of[-.01,.08]){c.beginPath();c.arc(x,.0,.031,0,6.2832);c.fill()}
+  c.fillStyle=PAL.ink;c.fill(door);
+  c.beginPath();for(const q of[[-.34,-.45],[-.34,.45],[.25,-.28],[.25,.28]]){c.moveTo(q[0],q[1]);const e=to(q,.45);c.lineTo(e[0],e[1])}c.strokeStyle=PAL.ink;c.lineWidth=.032;c.stroke();
+  c.fillStyle=PAL.white;for(const x of[-.045,.105]){c.beginPath();c.arc(x,.0,.055,0,6.2832);c.fill()}
   c.restore();line(R,c,W1*.8)};
  // L: somebody has sat down on it
  const seat=set.find(l=>l.ch=='L'),pal=piece([[-.17,.16,1],[-.19,-.02],[-.12,-.17],[.01,-.22],[.14,-.16],[.19,0],[.18,.16,1],[.09,.11],[0,.17],[-.08,.11]],'w',{w:.055,sh:[-.04,-.05]});
  // last R: still being coloured in, by a very keen pencil
  const holeR=trace(SHAPE.R[2]),outR=last.p.B;
- last.draw=(c,b,look,now)=>{const to=.16+wave(now,750)*.07;c.save();c.clip(outR[b]);
-  for(const[col,dx]of[[PAL.sky,0]]){c.strokeStyle=col;c.lineWidth=.095;c.beginPath();for(let i=0;i<9;i++){const y=-.7+i*.1+dx*.6;if(y>to)break;c.lineTo(i%2?.56:-.56,y+(i%2?-.1:.04))}c.stroke()}
+ last.draw=(c,b,look,now)=>{const to=.35+wave(now,750)*.04;c.save();c.clip(outR[b]);
+  c.strokeStyle=PAL.red;c.lineWidth=.15;c.beginPath();for(let i=0;i<12;i++){const y=-.7+i*.1;if(y>to)break;c.lineTo(i%2?.56:-.56,y+(i%2?-.1:.04))}c.stroke();
   c.fillStyle=PAL.white;c.fill(holeR);c.restore();line(holeR,c,W1*.75);line(outR[b],c,W1)};
  const tool=[piece(cut([[.2,-.14],[.92,-.14],[.92,.14],[.2,.14]]),'y',{w:.06,marks:[{pts:[[.24,.05],[.9,.05]],w:.026,col:PAL.yellowD}]}),
   part(cut([[0,0],[.23,-.14],[.23,.14]]),{fill:PAL.cream,dark:PAL.gold,w:.055,marks:[{pts:[[0,0],[.085,-.05],[.085,.05]],fill:PAL.ink}]}),
@@ -118,13 +118,13 @@ function scene(c,now,shadow){
   posed.push({p:L.p,x:L.x,y:L.y+L.bob,r:L.r,sx:L.k,draw:L.draw&&((x,b)=>L.draw(x,b,look,now))})});
  const[px,py]=at(seat,.2,.06);
  posed.push({p:pal,sx:1.35,x:px,y:py,r:seat.r+wave(now,750,1)*.07,draw:x=>{eye(x,-.065,-.05,.062,{look,pr:.55});eye(x,.075,-.06,.07,{look,pr:.55})}});
- const scrub=wave(now,500)*.1,[tx,ty]=at(last,.12+scrub,.2-scrub*.3),r=.7+wave(now,500,1)*.06;
- for(const p of tool)posed.push({p,x:tx,y:ty,r,sx:1.22,draw:p==tool[0]?x=>{eye(x,.47,-.04,.1,{look:[-.7,.4],pr:.55});eye(x,.69,-.04,.1,{look:[-.7,.4],pr:.55})}:null});
+ const scrub=wave(now,500)*.1,[tx,ty]=at(last,.43+scrub,.4-scrub*.3),r=.8+wave(now,500,1)*.06;
+ for(const p of tool)posed.push({p,x:tx,y:ty,r,sx:1.15});
  c.lineJoin=c.lineCap='round';c.fillStyle=c.strokeStyle=shadow;          // a deep solid shadow under the whole thing
  for(const q of posed){c.save();c.translate(q.x+.1,q.y+.15);c.rotate(q.r||0);c.scale(q.sx??1,q.sx??1);c.lineWidth=q.p.w+.1;c.fill(q.p.B[0]);c.stroke(q.p.B[0]);c.restore()}
  render(c,posed,now,{shadow})}
 
-// centred on 0,0, w wide and .43 w tall
+// centred on 0,0, w wide and .44 w tall
 export function drawLogo(ctx,w,now=0,theme){
  if(!doc||!(w>=1))return;LOGO??=build();
  const m=ctx.getTransform(),px=Math.ceil(w*(Math.hypot(m.a,m.b)||1)/16)*16,fr=settings.calm?0:Math.floor(now/FRAME)%LOOP,shadow=theme?.shadow||PAL.shadow,tag=px+shadow+settings.calm;

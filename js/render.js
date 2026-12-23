@@ -4,12 +4,12 @@ import {G,V,settings} from './state.js';
 import {CFG} from './config.js';
 import {PAL,THEMES} from './art/palette.js';
 import {trace} from './art/puppet.js';
-import {drawMonster} from './art/monsters.js';
-import {drawFx,drawFxUnder,burst} from './art/fx.js';
+import {drawMonster,drawStatus} from './art/monsters.js';
+import {drawFx,drawFxUnder} from './art/fx.js';
 import {penText,penWidth} from './art/letters.js';
 import {preview} from './spells.js';
 import {genWave,rng} from './waves.js';
-import {TAU,lerp,clamp,seg,ease,spring,cut,line,fill,box,oval,star,canvas,margins,pageArt,padArt,coilArt,crumple,camera,corridor,grain,SCENES} from './art/paper.js';
+import {TAU,lerp,clamp,seg,ease,spring,cut,line,fill,box,oval,star,canvas,margins,pageArt,padArt,coilArt,folded,wad,drawWad,camera,corridor,grain,SCENES} from './art/paper.js';
 
 export const cv=document.getElementById('c');
 const ctx=cv.getContext('2d',{alpha:false}),B=16,SHADE='rgba(51,35,26,.2)';   // B: bleed, so a shake never shows an edge
@@ -20,13 +20,14 @@ function get(key,make){let a=cache.get(key);if(a)cache.delete(key);else a=make()
 
 export function resize(){
  const el=cv.parentElement,W=el.clientWidth,H=el.clientHeight,dpr=Math.min(2,devicePixelRatio||1);if(!W||!H)return;
- const S=Math.round(Math.max(100,Math.min(W-12,H*(W>=640&&W>=H*1.3?.66:.7),760)));   // css/style.css assumes .66 on wide screens
- Object.assign(V,{W,H,dpr,S,bx:Math.round((W-S)/2),by:Math.round(H-S-Math.max(14,S*.045))});
+ const wide=W>=640&&W>=H*1.3,S=Math.round(Math.max(100,Math.min(W-(wide?12:24),H*(wide?.66:.7),760)));   // css/style.css assumes .66 on wide screens
+ Object.assign(V,{W,H,dpr,S,bx:Math.round((W-S)/2),by:Math.round(H-S-Math.max(18,S*.05))});
  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
  cam=camera(W,H,V.by,S);cache.clear();turn=ahead=null;
 }
 
 /* ---------- corridor ---------- */
+const WASH={notebook:'rgba(253,252,246,.22)',graph:'rgba(253,252,246,.15)',kraft:'rgba(143,95,20,.2)',night:'rgba(22,29,61,.3)'};
 const still=(th,part)=>get('room/'+th.k+part,()=>{const{W,H,dpr}=V,[a,c]=canvas(W+2*B,H+2*B,dpr,part!='front');c.translate(B,B);
  corridor(c,th.k,cam,0,part);if(part!='front')grain(c,W,H);return a});
 const full=a=>ctx.drawImage(a,-B,-B,V.W+2*B,V.H+2*B);
@@ -34,7 +35,8 @@ const full=a=>ctx.drawImage(a,-B,-B,V.W+2*B,V.H+2*B);
 function room(th,now,p=0){const S=SCENES[th.k];ctx.lineJoin=ctx.lineCap='round';
  if(S.under){full(still(th,'back'));S.life(ctx,cam,now);if(p)corridor(ctx,th.k,cam,p,'front');else full(still(th,'front'))}
  else if(p)corridor(ctx,th.k,cam,p);else full(still(th,''));
- S.bits(ctx,cam,p,now)}
+ S.bits(ctx,cam,p,now);
+ ctx.fillStyle=WASH[th.k];ctx.fillRect(-B,-B,V.W+2*B,V.H+2*B)}                // one flat wash: the page stays the brightest thing
 
 /* ---------- pages ---------- */
 const shadeOf=th=>SCENES[th.k].sh;
@@ -43,13 +45,14 @@ const pad=th=>get('pad/'+th.k,()=>padArt(th,V.S,V.dpr,shadeOf(th)));
 const leaf=p=>get(`page/${p.theme.k}/${p.n}/${p.w}`,()=>pageArt(p.theme,p.n,V.S,V.dpr,p.w,shadeOf(p.theme)));
 const coils=()=>get('coils',()=>coilArt(V.S,V.dpr));
 
-// o.flat: still pictures for previews. o.lift(e): px to raise a monster by, for the landing hop.
+// o.flat: still pictures for previews. o.lift(e): cells to raise a monster by, for the landing hop.
+// Pips and "!" go on in a second pass, so no body hides a neighbour's.
 function monsters(c,page,now,bx,by,S,{lift,...o}={}){
- const cell=S/page.n;
- for(const e of[...page.es].sort((a,b)=>a.y-b.y)){
-  if(e.dead&&e.dt>650)continue;
-  const dx=(G.look?.[0]??.5)-e.x,dy=(G.look?.[1]??1)-e.y,l=Math.hypot(dx,dy)||1;
-  c.save();c.translate(bx+e.x*S,by+e.y*S-(lift?lift(e)*cell:0));drawMonster(c,e,cell,now,{theme:page.theme,look:[dx/l,dy/l],...o});c.restore()}}
+ const cell=S/page.n,list=page.es.filter(e=>!(e.dead&&e.dt>650)).sort((a,b)=>a.y-b.y),
+  at=(e,f)=>{c.save();c.translate(bx+e.x*S,by+e.y*S-(lift?lift(e)*cell:0));f();c.restore()};
+ for(const e of list){const dx=(G.look?.[0]??.5)-e.x,dy=(G.look?.[1]??1)-e.y,l=Math.hypot(dx,dy)||1;
+  at(e,()=>drawMonster(c,e,cell,now,{theme:page.theme,look:[dx/l,dy/l],bare:true,...o}))}
+ if(!o.flat)for(const e of list)at(e,()=>drawStatus(c,e,cell,now,{theme:page.theme,...o}))}
 
 // the next page, pegged up at the end of the corridor. drop 1..0 lowers it in from above.
 function far(page,now,drop=0){
@@ -103,6 +106,7 @@ function blots(c,bx,by,S,th){
   for(const[a,d,q]of s.d){c.beginPath();c.arc(d*Math.cos(a),d*Math.sin(a),q,0,TAU);c.stroke();c.fill()}
   c.fill(s.p);c.fillStyle='rgba(255,255,255,.8)';c.beginPath();c.ellipse(-.38,-.42,.24,.11,-.7,0,TAU);c.fill();c.beginPath();c.arc(-.58,-.12,.06,0,TAU);c.fill();c.restore()}}
 
+const darkPaper=th=>th.k=='kraft'||th.k=='night';   // light gel pens there: edge them dark
 // The player's line: a brush pen, thinner when the hand is quick, with a blob at each end.
 function brush(c,strokes,bx,by,S,th){
  const base=Math.max(3.5,S*.0155),paths=new Map(),dots=[];
@@ -113,7 +117,7 @@ function brush(c,strokes,bx,by,S,th){
    p.moveTo(bx+x0*S,by+y0*S);p.lineTo(bx+x1*S,by+y1*S)}
   const a=s[0],z=s[s.length-1];dots.push([bx+a[0]*S,by+a[1]*S,base*.74],[bx+z[0]*S,by+z[1]*S,base*.66],[bx+z[0]*S+base*1.2,by+z[1]*S+base*.7,base*.2])}
  c.lineCap=c.lineJoin='round';
- for(const[col,extra]of[[th.k=='night'?th.ink:PAL.white,5],[th.pen,0]]){c.strokeStyle=c.fillStyle=col;
+ for(const[col,extra]of[[darkPaper(th)?th.ink:PAL.white,darkPaper(th)?3.5:5],[th.pen,0]]){c.strokeStyle=c.fillStyle=col;
   for(const[k,p]of paths){c.lineWidth=k*base/8+extra;c.stroke(p)}
   for(const[x,y,r]of dots){c.beginPath();c.arc(x,y,r+extra/2,0,TAU);c.fill()}}}
 
@@ -131,19 +135,24 @@ function hint(th){
  const{bx,by,S}=V,st=G.strokes||[],drawing=G.aid!=null,last=st[st.length-1]?.at(-1),tip=drawing?G.look:last;
  if(!tip)return;
  const x=bx+tip[0]*S,y=by+tip[1]*S;
- if(!drawing&&G.idle!=null){const r=Math.max(13,S*.042),k=clamp(1-G.idle/CFG.idle),night=th.k=='night';ctx.lineCap='round';
-  for(const[col,w,to]of[[PAL.ink,9,1],[PAL.white,6,1],[night?PAL.orange:th.pen,4.5,k]]){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.arc(x,y,r,-1.5708,-1.5708+TAU*Math.max(.001,to));ctx.stroke()}}
+ if(!drawing&&G.idle!=null){const r=Math.max(13,S*.042),k=clamp(1-G.idle/CFG.idle),dark=darkPaper(th);ctx.lineCap='round';
+  for(const[col,w,to]of[[dark?th.ink:PAL.ink,dark?10:9,1],[dark?'rgba(255,255,255,.28)':PAL.white,6,1],[th.pen,dark?5:4.5,k]]){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.arc(x,y,r,-1.5708,-1.5708+TAU*Math.max(.001,to));ctx.stroke()}}
  if(drawing)pencil(x,y,Math.max(30,S*.095));
  const key=st.length+':'+st.reduce((n,s)=>n+s.length,0)+':'+G.wave;if(said[0]!==key)said=[key,preview(st)];
  if(!said[1])return;
- const size=Math.max(15,S*.046),half=penWidth(said[1],size)/2+6,lx=clamp(x,bx+half,bx+S-half),ly=y-S*.13<by?y+S*.12:y-S*.13;
- penText(ctx,said[1],lx,ly,size,{fill:th.k=='night'?PAL.ink:th.pen,ink:PAL.white,border:PAL.white,align:'center'})}
+ // a paper tag on whichever page edge is farther from the pen, so it never sits on a face
+ const size=Math.max(14,S*.042),w=penWidth(said[1],size)+22,h=size*1.55,tx=bx+S/2,ty=tip[1]>.5?by-margins(S).top*.55:Math.min(V.H-h/2-2,by+S+6);
+ cut(ctx,box(tx-w/2,ty-h/2,w,h),PAL.white,2,SHADE);
+ penText(ctx,said[1],tx,ty,size,{fill:darkPaper(th)?PAL.ink:th.pen,align:'center'})}
 
-// tutorial: a dashed pencil line and a pencil running along it
-function guide(now){
+// tutorial: long dashes in this paper's pen, a start dot, an arrow, and a pencil running along them
+function guide(now,th){
  if(!G.guide?.strokes)return;
- const{bx,by,S}=V,P=G.guide.strokes.map(s=>s.map(p=>[bx+p[0]*S,by+p[1]*S]));
- ctx.lineCap='round';ctx.setLineDash([9,9]);for(const s of P){line(ctx,s,PAL.white,7);line(ctx,s,PAL.greyD,3.5)}ctx.setLineDash([]);
+ const{bx,by,S}=V,P=G.guide.strokes.map(s=>s.map(p=>[bx+p[0]*S,by+p[1]*S])),under=darkPaper(th)?th.ink:PAL.white;
+ ctx.lineCap='round';ctx.setLineDash([S*.038,S*.032]);for(const s of P){line(ctx,s,under,9);line(ctx,s,th.pen,5)}ctx.setLineDash([]);
+ for(const s of P){const a=s[0],z=s[s.length-1],q=s[Math.max(0,s.length-5)],an=Math.atan2(z[1]-q[1],z[0]-q[0]),
+   tip=(d,o)=>[z[0]+Math.cos(an+o)*d,z[1]+Math.sin(an+o)*d];
+  cut(ctx,oval(a[0],a[1],7,7,10),th.pen,2.2,0,3);cut(ctx,[tip(13,0),tip(11,2.3),tip(11,-2.3)],th.pen,2.2,0,3)}
  const parts=[];let L=0;for(const s of P)for(let i=1;i<s.length;i++){const d=Math.hypot(s[i][0]-s[i-1][0],s[i][1]-s[i-1][1]);parts.push([s[i-1],s[i],d]);L+=d}
  let d=Math.min(1,now/Math.max(1100,L*3.2)%1.3)*L;
  for(const[a,b,l]of parts){if(d<=l||l===parts.at(-1)[2]){const k=clamp(d/(l||1));pencil(lerp(a[0],b[0],k),lerp(a[1],b[1],k),Math.max(30,S*.095));break}d-=l}}
@@ -168,22 +177,31 @@ function hurtEdges(){
    fill(ctx,[at(-24,-24),...edge,at(len+24,-24)],col);
    if(rim){ctx.lineJoin='round';line(ctx,edge,PAL.white,3.5);line(ctx,edge.map(([x,y],i)=>[x+(i%3-1),y+(i%2)]),PAL.ink,1)}}}
 
-// white paper puffs round the edges when a page slaps down
+// a few uneven clouds round the edges when a page slaps down: three lobes, one outline
 function puffs(dt){
  if(puffT<0)return;puffT+=dt;const k=puffT/430;if(k>=1){puffT=-1;return}
- const{bx,by,S}=V,R=rng(4);
- for(let i=0;i<26;i++){const side=i%4,f=R(),out=k*S*(.03+R()*.07),r=S*(.022+R()*.035)*Math.sin(Math.PI*Math.min(1,k*1.1+.08))*(settings.calm?.6:1);
-  const x=side<2?bx+f*S:side==2?bx-out*.2+2:bx+S+out*.2-2,y=side==0?by-out:side==1?by+S+out*.25:by+f*S;
-  if(r>1){cut(ctx,oval(x,y,r,r*.82,11),PAL.white,1.8,SHADE);line(ctx,oval(x,y,r*.55,r*.45,8,3.4,5),PAL.grey,1.6)}}}
+ const{bx,by,S}=V,R=rng(12),grow=Math.sin(Math.PI*Math.min(1,k*1.1+.08))*(settings.calm?.6:1);
+ for(let i=0;i<10;i++){const side=[0,1,2,3,1,0,1,3,2,1][i],f=.04+R()*.92,out=k*S*(.02+R()*.07),r=S*(.012+R()**1.6*.048)*grow;if(r<1)continue;
+  const x=side<2?bx+f*S:side==2?bx-out*.3:bx+S+out*.3,y=side==0?by-out*.6:side==1?by+S+out*.4:by+f*S,
+   across=side<2?[1,0]:[0,1],
+   lobes=[[0,0,1],[-1,.2,.62],[.92,-.1,.74]].map(([a,b,q])=>oval(x+(a*across[0]+b*across[1])*r,y+(a*across[1]+b*across[0])*r,r*q,r*q*.86,12));
+  for(const l of lobes)fill(ctx,l.map(p=>[p[0]+2,p[1]+4]),SHADE);
+  for(const l of lobes)line(ctx,l,PAL.ink,3.6,true);
+  for(const l of lobes)fill(ctx,l,PAL.white);
+  line(ctx,oval(x,y,r*.55,r*.45,8,3.4,5),PAL.grey,1.6)}}
 
 /* ---------- the page turn ---------- */
 function prepare(){
- const page=G.page,{S,dpr}=V,a=leaf(page),{top}=margins(S);
+ const page=G.page,{S,dpr}=V,a=leaf(page),{m,top}=margins(S);
  const[old,c]=canvas(a.w,a.h,dpr);c.drawImage(a.c,0,0,a.w,a.h);brush(c,G.last||[],-a.x,-a.y,S,page.theme);
  const[torn,t]=canvas(a.w,a.h,dpr),R=rng(page.w+2);t.drawImage(old,0,0,a.w,a.h);t.globalCompositeOperation='destination-out';
  const rip=[];for(let x=-4;x<=a.w+8;x+=9)rip.push([x,-a.y-top*.18+(R()-.5)*top*.5+(rip.length%2)*3]);
  fill(t,[[-4,-4],...rip,[a.w+8,-4]],'#000');t.globalCompositeOperation='source-over';line(t,rip,PAL.white,3.5);line(t,rip,PAL.ink,1.4);
- return{page,old,torn,a,after:genWave(G.wave+2,G.seed),front:0,landed:false}}
+ // the part that is paper, below the rip: flat (to fold the corners of), and with them folded (to crumple)
+ const fw=S+2*m,fh=S+m+top*.18,[flat,f]=canvas(fw,fh,dpr),[bent,g]=canvas(fw,fh,dpr);
+ f.fillStyle=page.theme.paper;f.fillRect(0,0,fw,fh);f.drawImage(torn,a.x+m,a.y+top*.18,a.w,a.h);
+ g.translate(fw/2,fh/2);folded(g,flat,fw,fh,[1,1,1,1],page.theme.paper);
+ return{page,old,torn,a,flat,bent,fw,fh,after:genWave(G.wave+2,G.seed),landed:false}}
 // The next page as one picture, monsters riding on it. Built a monster a frame during play,
 // so the turn does not have to draw them all at once. all: finish it now.
 function nextPic(all){
@@ -192,28 +210,48 @@ function nextPic(all){
  while(ahead.todo.length){monsters(ahead.c,{...next,es:[ahead.todo.shift()]},0,-ahead.b.x,-ahead.b.y,S,{flat:true,look:[0,1],theme:G.page.theme});if(!all)break}
  return ahead}
 
-// the finished page: rips along the binding, crumples, and is flung past the camera
+// scraps thrown off the binding as the rip runs along it (worked out from t, so they follow it exactly)
+function scraps(t){
+ const{S,bx,by}=V,R=rng(6),{top}=margins(S);
+ for(let i=0;i<13;i++){const at=(i+R())/13,age=t-at*.14,vx=(R()-.5)*S*1.3,vy=-S*(.25+R()*1.1),spin=(R()-.5)*30,s=S*(.016+R()*.028)*(1-seg(age,.18,.3));
+  if(age<=0||s<1)continue;
+  ctx.save();ctx.translate(bx+at*S+vx*age,by-top*.3+vy*age+S*4*age*age);ctx.rotate(spin*age);
+  cut(ctx,[[-s,-s*.6],[s*.9,-s*.8],[s*.55,s*.1],[s,s*.7],[-s*.7,s*.6]],turn.page.theme.paper,1.8,SHADE,3);ctx.restore()}}
+
+// the finished page: rips along the binding, folds its corners in, scrunches into a ball,
+// lifts off the pad, draws back and is flung past the camera
 function tossOld(t){
- const{W,H,S,bx,by}=V,{a,old,torn,page}=turn,{top}=margins(S),x=bx+a.x,y=by+a.y;
+ const{W,H,S,bx,by}=V,{a,old,torn,page,flat,bent,fw,fh}=turn,{m,top}=margins(S),x=bx+a.x,y=by+a.y,paper=page.theme.paper;
  ctx.save();
- if(settings.calm){ctx.translate(0,ease(seg(t,.05,.5))*(H-by+top+40));ctx.drawImage(torn,x,y,a.w,a.h)}
- else if(t<.16){const k=t/.16,front=k*a.w;ctx.translate(x,y+top);ctx.rotate(.04*k*k);ctx.translate(-x,-y-top+S*.012*k);
+ if(settings.calm){ctx.translate(0,ease(seg(t,.05,.5))*(H-by+top+40));ctx.drawImage(torn,x,y,a.w,a.h);ctx.restore();return}
+ if(t<.13){const k=t/.13,front=k*a.w;ctx.translate(x,y+top);ctx.rotate(.04*k*k);ctx.translate(-x,-y-top+S*.012*k);
   ctx.drawImage(torn,x,y,a.w,a.h);ctx.save();ctx.beginPath();ctx.rect(x+front,y-9,a.w-front+9,a.h+18);ctx.clip();ctx.drawImage(old,x,y,a.w,a.h);ctx.restore();
-  if(front>turn.front+a.w*.11){turn.front=front;burst((a.x+front)/S,-.02,4,page.theme.paper)}}
- else{const k=seg(t,.16,.62),u=k*k*(1.7-.7*k),cx=x+a.w/2,cy=y+a.h/2,mid=(p0,p1,p2)=>(1-u)*(1-u)*p0+2*u*(1-u)*p1+u*u*p2,
-   sc=1+.45*Math.sin(u*2.6);
-  ctx.translate(mid(cx,cx+S*.18,W+S*.75),mid(cy+S*.012,cy-S*.55,H+S*.1));ctx.rotate(.04+u*4.4);ctx.scale(sc,sc);
-  crumple(ctx,torn,a.w,a.h,ease(Math.min(1,k*2.1))*.95,page.w+1)}
+  ctx.restore();scraps(t);return}
+ const k=seg(t,.235,.4),lift=S*.13*ease(seg(t,.22,.41)),wind=ease(seg(t,.4,.48)),u=seg(t,.47,.66)**1.7,
+  pulse=Math.max(0,Math.sin(seg(t,.24,.4)*TAU*2)),                                        // two hard squeezes
+  cx=bx+S/2,cy=by+(S+m-top*.18)/2,x0=cx-S*.07*wind,y0=cy-lift-S*.02*wind,mx=x0+S*.3,my=y0-S*.34,ex=W+S*.8,ey=by+S*.8,
+  mid=(p0,p1,p2)=>(1-u)*(1-u)*p0+2*u*(1-u)*p1+u*u*p2,px=mid(x0,mx,ex),py=mid(y0,my,ey),
+  sc=1+1.7*u*u,rot=.04*(1-seg(t,.13,.3))-.35*wind+u*8;
+ if(!k){ // corners over, one after another
+  ctx.translate(cx,cy);ctx.rotate(rot);folded(ctx,flat,fw,fh,[0,1,2,3].map(i=>ease(seg(t,.13+i*.025,.18+i*.025))),paper);ctx.restore();return}
+ const shape=wad(fw,fh,k,page.w+3),out=shape.rim.map(i=>[shape.V[i].x,shape.V[i].y]),gone=1-u;
+ // its shadow stays on the pad: it comes apart from the ball as that lifts, and shrinks away as it leaves
+ if(gone>.2){ctx.save();ctx.translate(lerp(x0+lift*.5,cx+S*.22,u),lerp(y0+lift*1.25,cy+S*.2,u));ctx.rotate(rot*.4);ctx.scale(gone,gone);fill(ctx,out,'rgba(51,35,26,.24)');ctx.restore()}
+ if(u>.02&&u<.8){const dx=(1-u)*(mx-x0)+u*(ex-mx),dy=(1-u)*(my-y0)+u*(ey-my),l=Math.hypot(dx,dy)||1,r=S*.19*sc;ctx.lineCap='round';
+  for(const[o,len]of[[-.7,.2],[0,.34],[.7,.24]]){const sx=px-dx/l*r*1.25-dy/l*r*o,sy=py-dy/l*r*1.25+dx/l*r*o;line(ctx,[[sx,sy],[sx-dx/l*S*len,sy-dy/l*S*len]],PAL.ink,3)}}
+ ctx.translate(px,py);ctx.rotate(rot);ctx.scale(sc*(1-.09*pulse),sc*(1+.07*pulse));
+ drawWad(ctx,bent,shape,k,paper);
  ctx.restore()}
 
 // the next page: up from the far end, a little too far, then slap
 function flyNext(t){
  const{S,bx,by}=V,{b,nx}=nextPic(true),k=seg(t,.34,.82),u=ease(k),calm=settings.calm,arc=calm?0:Math.sin(Math.PI*u),
   cx=bx+b.x+b.w/2,cy=by+b.y+b.h/2,s=lerp(cam.fp*FAR/S,1,u*u*(calm?1:1.15-.15*u))*(1+.12*arc);
- fill(ctx,oval(bx+S/2,by+S*.82,S*(.12+.34*u),S*(.02+.09*u),24),`rgba(51,35,26,${.06+.12*u})`);
  ctx.save();ctx.translate(lerp(cam.vx,cx,u),lerp(cam.vy+cam.ft*.08,cy,u)-arc*S*.17);
  if(!calm)ctx.rotate(-.11*Math.sin(Math.PI*1.6*k)*(1-k));
- ctx.scale(s,s*(1-.26*arc));ctx.drawImage(nx,-b.w/2,-b.h/2,b.w,b.h);ctx.restore()}
+ ctx.scale(s,s*(1-.26*arc));
+ ctx.fillStyle='rgba(51,35,26,.24)';ctx.fillRect(-S/2+S*.18*(1-u)+5,-S/2+S*.34*(1-u)+8,S,S);   // its own shape, closing up as it lands
+ ctx.drawImage(nx,-b.w/2,-b.h/2,b.w,b.h);ctx.restore()}
 
 // the walls of a new chapter arrive as a torn doorway rushing at you. q = its size, in layers of the corridor
 const doorSize=k=>Math.max((V.W/2+40)/cam.fw,(cam.vy+40)/cam.ft,(V.H-cam.vy+40)/cam.fb)**(k*k);
@@ -237,10 +275,11 @@ function turnFrame(now,dt){
   const k=seg(t,.82,1),sq=settings.calm?0:Math.sin(k*Math.PI*2.5)*(1-k)*.035,mx=bx+S/2,my=by+S/2;
   ctx.save();ctx.translate(mx,my);ctx.scale(1+sq,1-sq);ctx.translate(-mx,-my);blit(leaf(next));ctx.restore()}
  blit(coils());
+ puffs(dt);
  if(landed)monsters(ctx,next,now,bx,by,S,{lift:e=>settings.calm?0:Math.sin(Math.PI*seg(t,.82+(e.id%5)*.014,.995))*.34});
  else if(t>=.34)flyNext(t);
- if(t<.62)tossOld(t);
- puffs(dt);drawFx(ctx,V)}
+ if(t<.66)tossOld(t);
+ drawFx(ctx,V)}
 
 /* ---------- the frame ---------- */
 function board(page,now,dt){
@@ -248,10 +287,10 @@ function board(page,now,dt){
  blit(pad(th));blit(leaf(page));blit(coils());
  drawFxUnder(ctx,V);
  strings(page);shield(dt);
- monsters(ctx,page,now,bx,by,S);
  puffs(dt);
+ monsters(ctx,page,now,bx,by,S);
  blots(ctx,bx,by,S,th);
- guide(now);
+ guide(now,th);
  brush(ctx,G.strokes||[],bx,by,S,th);
  critStars(dt);
  drawFx(ctx,V);

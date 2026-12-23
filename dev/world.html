@@ -89,5 +89,12 @@ for(const k of show)if(k&&k!='calm'&&k!='hurt')ev(k);
 if(show.has('hurt'))G.hurt=.75;
 if(q.get('turn'))turnAt(+q.get('turn')),hold=true;
 requestAnimationFrame(frame);
-window.dev={G,V,ev,set,turnAt,bench,check,go:(o={})=>{({wave=wave,th=th,nt=null,hold=hold}=o);set()},hold:v=>hold=v};
+// contact sheet of the page turn, so a whole motion can be judged in one picture. dev.sheet() again removes it
+function sheet(ts,cols=4){
+ const old=$('sheet');if(old)old.remove();if(!ts)return;
+ const o=document.createElement('canvas'),x=o.getContext('2d'),w=cv.width,h=cv.height;o.id='sheet';o.width=w*cols;o.height=h*Math.ceil(ts.length/cols);
+ ts.forEach((t,i)=>{G.state='play';draw(performance.now(),0);turnAt(t);hold=true;const now=performance.now();draw(now,0);if(t>=.82)draw(now,130);
+  x.drawImage(cv,i%cols*w,(i/cols|0)*h);x.fillStyle='#fff';x.fillRect(i%cols*w,(i/cols|0)*h,70,34);x.fillStyle='#000';x.font='26px sans-serif';x.fillText(t,i%cols*w+8,(i/cols|0)*h+26)});
+ o.style.cssText='position:fixed;left:0;top:0;z-index:9;background:#000;max-width:100vw;max-height:100vh';document.body.append(o);return o.width+'x'+o.height}
+window.dev={G,V,ev,set,turnAt,bench,check,sheet,go:(o={})=>{({wave=wave,th=th,nt=null,hold=hold}=o);set()},hold:v=>hold=v};
 </script></body></html>

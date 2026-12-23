@@ -1,9 +1,9 @@
 // Nib, our mascot: a stubby, over-eager pencil with a pink eraser for a head. Built like the monsters
-// (paper puppet, cached drawings). Units: 1 = Nib's height; eraser top at -.52, shoes at .5.
+// (paper puppet, cached drawings). Units: 1 = Nib's height; eraser top at -.52, shoe soles at .49.
 import {PAL} from './palette.js';
 import {part,oval,render,eye,ink,maw,trace,wave,FRAME,LOOP} from './puppet.js';
 import {settings} from '../state.js';
-const PINK={fill:PAL.pink,dark:PAL.pinkD},ARM={open:1,thick:.036,fill:PAL.yellow,w:.03};
+const PINK={fill:PAL.pink,dark:PAL.pinkD},ARM={open:1,thick:.05,fill:PAL.yellow,w:.03};
 const star=(R,r,n)=>Array.from({length:n*2},(_,i)=>{const a=i/n*3.14159-1.5708,k=i%2?r:R;return[Math.cos(a)*k,Math.sin(a)*k,1]});
 // a fluffy ball: soft bumps all round
 const fluff=(r,n)=>Array.from({length:n*2},(_,i)=>{const a=i/n*3.14159,k=i%2?r*1.22:r*.9;return[Math.cos(a)*k,Math.sin(a)*k,i%2?0:1]});
@@ -13,15 +13,15 @@ function build(){
  const shine={pts:[[-.155,-.45],[-.09,-.483]],col:PAL.white,w:.03};
  const arm=pts=>({p:part(pts,ARM),end:pts[pts.length-1]});
  return{
-  barrel:part([[-.215,-.24,1],[.215,-.24,1],[.228,-.01],[.215,.215,1],[.108,.248],[0,.215,1],[-.108,.248],[-.215,.215,1],[-.228,-.01]],
-   {fill:PAL.yellow,dark:PAL.yellowD,marks:[{pts:[[-.168,-.22],[-.172,.215]],col:PAL.yellowD,w:.022},{pts:[[.168,-.22],[.17,.215]],col:PAL.yellowD,w:.022},{pts:[[-.198,-.17],[-.2,-.02]],col:PAL.cream,w:.022}]}),
+  barrel:part([[-.215,-.24,1],[.215,-.24,1],[.228,-.04],[.215,.15,1],[.108,.183],[0,.15,1],[-.108,.183],[-.215,.15,1],[-.228,-.04]],
+   {fill:PAL.yellow,dark:PAL.yellowD,marks:[{pts:[[-.168,-.22],[-.172,.15]],col:PAL.yellowD,w:.022},{pts:[[.168,-.22],[.17,.15]],col:PAL.yellowD,w:.022},{pts:[[-.198,-.17],[-.2,-.02]],col:PAL.cream,w:.022}]}),
   band:part([[-.232,-.345,1],[.232,-.345,1],[.24,-.285],[.232,-.222,1],[-.232,-.222,1],[-.24,-.285]],
    {fill:PAL.grey,dark:PAL.greyD,marks:[{pts:[[-.22,-.308],[0,-.3],[.22,-.308]],w:.016},{pts:[[-.22,-.262],[0,-.254],[.22,-.262]],w:.016}]}),
   eraser:part([...eraser,[.13,-.51],[.21,-.44],[.215,-.335,1]],{...PINK,marks:[shine]}),
   chewed:part([...eraser,[.02,-.465,1],[.075,-.455,1],[.1,-.495,1],[.15,-.43,1],[.21,-.42],[.215,-.335,1]],{...PINK,marks:[shine]}),
-  cone:part([[-.215,.212,1],[-.108,.248],[0,.215,1],[.108,.248],[.215,.212,1],[.045,.435,1],[-.045,.435,1]],
-   {fill:PAL.cream,dark:PAL.gold,marks:[{pts:[[-.082,.385],[-.03,.37],[.01,.388],[.08,.385],[.045,.45],[-.045,.45]],fill:PAL.ink}]}),
-  leg:part([[0,0],[-.012,.085],[-.02,.165]],{open:1,thick:.014,fill:PAL.ink,w:.03}),
+  cone:part([[-.215,.147,1],[-.108,.183],[0,.15,1],[.108,.183],[.215,.147,1],[.045,.445,1],[-.045,.445,1]],
+   {fill:PAL.cream,dark:PAL.gold,marks:[{pts:[[-.11,.33],[-.04,.31],[.012,.335],[.11,.325],[.045,.465],[-.045,.465]],fill:PAL.greyD},{pts:[[-.052,.345],[-.022,.41]],col:PAL.white,w:.018}]}),
+  leg:part([[0,0],[-.012,.085],[-.02,.165]],{open:1,thick:.035,fill:PAL.ink,w:.03}),
   shoe:part([[-.11,.012],[-.085,-.04],[-.02,-.052],[.038,-.02],[.04,.03,1],[-.11,.032,1]],{fill:PAL.red,dark:PAL.redD,w:.028,marks:[{pts:[[-.1,.014],[.03,.012]],col:PAL.white,w:.016}]}),
   hand:part(oval(.052,.048,8),{fill:PAL.yellow,dark:PAL.yellowD,w:.028}),
   arms:{down:arm([[0,0],[-.105,.035],[-.13,.14]]),up:arm([[0,0],[-.125,-.02],[-.16,-.17]]),high:arm([[0,0],[-.115,-.11],[-.12,-.31]]),
@@ -70,9 +70,9 @@ function pose(mood,now){
 
 function scene(c,mood,now,shadow){
  const o=pose(mood,now),posed=[],behind=[],front=[];
- for(const[k,x,i]of[[1,-.1,0],[-1,.1,1]]){const r=o.legs[i],fx=x+Math.sin(-r)*.165,fy=.29+Math.cos(r)*.165;
-  posed.push({p:P.leg,x,y:.29,r,sx:k,sy:1},{p:P.shoe,x:fx-k*.012,y:fy+.012,sx:k,sy:1,r:r*.25*k})}
- posed.push({p:P.cone},{p:P.barrel,draw:x=>FACE[mood](x,now)},{p:o.head},{p:P.band});
+ for(const[k,x,i]of[[1,-.15,0],[-1,.15,1]]){const r=o.legs[i],fx=x+Math.sin(-r)*.165,fy=.28+Math.cos(r)*.165;
+  posed.push({p:P.leg,x,y:.28,r,sx:k,sy:1},{p:P.shoe,x:fx-k*.012,y:fy+.012,sx:k,sy:1,r:r*.25*k})}
+ posed.push({p:P.cone},{p:P.barrel,draw:x=>{x.translate(0,-.022);FACE[mood](x,now)}},{p:o.head},{p:P.band});
  if(mood=='sleep')posed.push({p:P.cap},{p:P.bobble,x:.355,y:-.375+wave(now,1500)*.012});
  if(mood=='ouch')posed.push({p:P.plaster,x:-.07,y:-.425,r:-.5});
  for(const[side,k,a]of[[o.l,1,o.la],[o.r,-1,o.ra]]){const A=P.arms[side],x=-.212*k,y=.025,rot=a*k,[ex,ey]=A.end,cs=Math.cos(rot),sn=Math.sin(rot),hx=x+ex*k*cs-ey*sn,hy=y+ex*k*sn+ey*cs;

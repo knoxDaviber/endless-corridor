@@ -18,6 +18,7 @@ function canvas(p,w,h,draw,T){const c=el('canvas','',p),d=devicePixelRatio;c.wid
 for(const T of papers){const s=el('section','',m);s.style.background=T.paper;s.style.color=T.k=='night'?T.pen:T.ink;s.style.setProperty('--shadow',T.shadow);
  el('h2',T.n,s);
  if(want.includes('font')){
+  for(const t of['ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz','0123456789 !?.,:;%+-×=()#&*/','To Ta Te We Wa Yo AV AW LT LY P. F, T. 7.']){const e=el('p',t,s);e.style.fontSize='26px';e.style.wordBreak='break-all'}
   for(const[z,i]of[[12,1],[14,2],[14,3],[14,4],[14,5],[18,0],[18,6],[28,0],[60,0]]){const e=el('p',z==60?'Big Claw 27!':z+' · '+LINES[i],s);e.style.fontSize=z+'px'}
   canvas(s,366,190,(x,now)=>{penText(x,'BOOM!',96,36,46,{fill:PAL.orange,ink:true,border:true});penText(x,'SHIELD!',270,36,32,{fill:PAL.sky,ink:true,border:true});
    penText(x,'12',40,92,30,{fill:PAL.yellow,ink:true,border:true});penText(x,'7',92,92,22,{fill:PAL.red,ink:true,border:true});penText(x,'+2 ♥',160,92,22,{fill:PAL.pink,ink:true,border:true});
@@ -25,12 +26,12 @@ for(const T of papers){const s=el('section','',m);s.style.background=T.paper;s.s
    penText(x,'Thunder Scribble!',183,170,30,{fill:PAL.yellow,ink:true,border:true,now})},T);}
  if(want.includes('sheet'))canvas(s,366,590,x=>{[...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,!?\'":;-+×%/()#&=*♥★…→'].forEach((c,i)=>penText(x,c,22+(i%8)*46,28+Math.floor(i/8)*52,44,{fill:T.pen}))},T);
  if(want.includes('nib')){const M=['idle','happy','ouch','cheer','think','sleep'],z=+q.get('s')||100;
-  canvas(s,366,(z*1.7)*2+20,(x,now)=>M.forEach((mood,i)=>{const X=62+(i%3)*121,Y=z*.95+Math.floor(i/3)*(z*1.7);x.save();x.translate(X,Y);drawNib(x,mood,z,now,T);x.restore();penText(x,mood,X,Y+z*.68,13,{fill:T.pen})}),T);
-  canvas(s,366,90,(x,now)=>M.forEach((mood,i)=>{x.save();x.translate(31+i*61,54);drawNib(x,mood,52,now,T);x.restore()}),T)}
+  canvas(s,366,(z*1.7)*2+20,(x,now)=>M.forEach((mood,i)=>{const X=58+(i%3)*118,Y=z*.95+Math.floor(i/3)*(z*1.7);x.save();x.translate(X,Y);drawNib(x,mood,z,now,T);x.restore();penText(x,mood,X,Y+z*.68,13,{fill:T.pen})}),T);
+  canvas(s,366,90,(x,now)=>M.forEach((mood,i)=>{x.save();x.translate(28+i*59,54);drawNib(x,mood,52,now,T);x.restore()}),T)}
  if(want.includes('icons')){const z=+q.get('z')||0,need=['heart','heartEmpty','shield','ink','pause','play','eraser','cast','book','gear','trophy','daily','share','sound','music','back','lock','stamp',...Object.keys(STICKERS),...GRAMMAR.map(g=>'g_'+g.k),...MASTERS.map(g=>'m_'+g.k)],
    names=q.has('n')?q.get('n').split(','):need,missing=need.filter(n=>!ICON_NAMES.includes(n));if(missing.length)console.error('missing icons '+missing);
-  for(const size of z?[z]:[28,40,120]){el('p',size+' px',s);const r=el('div','',s);r.className='row';for(const n of names){const f=el('figure',icon(n,size),r);if(size==120)el('figcaption',STICKERS[n]?.n||n,f)}}
-  if(!z){el('p','canvas',s);canvas(s,366,100,x=>names.slice(18,36).forEach((n,i)=>drawIcon(x,n,22+(i%9)*40,24+Math.floor(i/9)*44,38,T)),T)}}
+  for(const size of z?[z]:[20,28,40,120]){el('p',size+' px',s);const r=el('div','',s);r.className='row';for(const n of names){const f=el('figure',icon(n,size),r);if(size==120)el('figcaption',STICKERS[n]?.n||n,f)}}
+  if(!z)for(const size of[28,40]){el('p','canvas '+size,s);const k=size+6,c=Math.floor(366/k);canvas(s,366,Math.ceil(names.length/c)*k+4,x=>names.forEach((n,i)=>drawIcon(x,n,k/2+(i%c)*k,k/2+Math.floor(i/c)*k,size,T)),T)}}
  if(want.includes('logo'))for(const w of[200,340,560])canvas(s,w+20,w*.62,(x,now,W,H)=>{x.translate(W/2,H/2);drawLogo(x,w,now)},T);
 }
 if(!freeze){const tick=now=>{for(const f of anim)f(now);requestAnimationFrame(tick)};requestAnimationFrame(tick)}

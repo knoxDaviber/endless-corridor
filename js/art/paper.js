@@ -70,9 +70,9 @@ export function pageArt(th,n,S,dpr,num,sh){
  const rule=(x0,y0,x1,y1,col,w)=>line(c,[[x0,y0],[x1,y1]],col,w);
  if(th.k=='notebook'){const d=S/15;for(let y=d*.7;y<S+m;y+=d)rule(-m,y,S+m,y,th.line,1.4);rule(S*.07,-top,S*.07,S+m,th.margin,1.8);rule(S*.07+3.5,-top,S*.07+3.5,S+m,th.margin,.9)}
  else if(th.k=='graph'){const d=S/(n*6);for(let i=-1;i*d<S+m;i++){const big=i%3==0;rule(i*d,-top,i*d,S+m,th.line,big?1.3:.7);rule(-m,i*d,S+m,i*d,th.line,big?1.3:.7)}rule(-m,-top*.02,S+m,-top*.02,th.margin,2)}
- else if(th.k=='kraft'){for(let i=0;i<S*2.2;i++){const x=R()*(S+2*m)-m,y=R()*(S+top+m)-top,a=R()*3.14,l=2+R()*7;
+ else if(th.k=='kraft'){for(let i=0;i<S;i++){const x=R()*(S+2*m)-m,y=R()*(S+top+m)-top,a=R()*3.14,l=2+R()*7;
    rule(x,y,x+Math.cos(a)*l,y+Math.sin(a)*l,[th.line,th.line,th.margin,'#f3dcb6'][i%4],i%11?.9:1.6)}
-  for(let i=0;i<S/5;i++)fill(c,oval(R()*S,R()*S,.6+R()*1.1,.6+R(),6),th.margin)}
+  for(let i=0;i<S/9;i++)fill(c,oval(R()*S,R()*S,.6+R()*1.1,.6+R(),6),th.margin)}
  else{const d=S/13;for(let y=d*.8;y<S+m;y+=d)rule(-m,y,S+m,y,th.line,1.5);rule(S*.07,-top,S*.07,S+m,th.margin,1.4);
   for(let i=0;i<26;i++){const x=R()*S,y=R()*S,r=1+R()*2.6;fill(c,star(x,y,r,r*.3,4),'rgba(255,255,255,.55)')}}
  // smudges: a few faint pencil hatches, no soft edges
@@ -89,7 +89,7 @@ export function pageArt(th,n,S,dpr,num,sh){
  c.setLineDash([]);
  c.restore();
  punch(c,S);
- const tw=Math.max(16,S*.11),th2=tw*.32;tape(c,-m+tw*.2,S+m-tw*.2,tw,th2,.78);tape(c,S+m-tw*.2,S+m-tw*.2,tw,th2,-.78);
+ const tw=Math.max(16,S*.11),th2=tw*.32;tape(c,-m+tw*.34,S+m-tw*.2,tw,th2,.78);tape(c,S+m-tw*.34,S+m-tw*.2,tw,th2,-.78);
  return art}
 
 // The pad under the page: loose sheets peeking out and the next blank leaf.
@@ -97,7 +97,6 @@ export function padArt(th,S,dpr,sh){
  const[art,c]=frame(S,dpr,18),R=rng(9);
  for(const[a,dx,dy,col]of[[-.024,-2,7,th.desk],[.018,3,5,cream]]){c.save();c.translate(S/2+dx,S/2+dy);c.rotate(a);c.translate(-S/2,-S/2);sheet(c,edgeOf(S,R),col,sh,2);c.restore()}
  const e=edgeOf(S,R);sheet(c,e,th.paper,sh,2);punch(c,S);
- doodle(c,'swirl',(u,v)=>[S*.6+u*S*.2,S*.62+v*S*.2],FAINT,2);
  return art}
 
 export function coilArt(S,dpr){
@@ -108,22 +107,62 @@ export function coilArt(S,dpr){
  return art}
 
 /* ---------- crumpling ---------- */
-// Warp a picture of the page into a ball, triangle by triangle, with flat facet shading. Centred on 0,0.
-export function crumple(c,img,w,h,k,seed){
- const N=4,R=rng(seed),V=[],U=[],T=[];
- for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const x=(i/N-.5)*w,y=(j/N-.5)*h,edge=!(i%N&&j%N),a=Math.atan2(y,x)+(R()-.5)*1.1,r=edge?.2+R()*.16:R()*.2;
-  V.push([lerp(x,Math.cos(a)*r*w,k),lerp(y,Math.sin(a)*r*h,k)]);U.push([i/N*img.width,j/N*img.height])}
+// First the four corners fold over (f[i] 0 flat .. 1 folded), showing the back of the paper.
+// img is the sheet, w x h, drawn centred on 0,0. The same corner cut shapes the ball that follows.
+const CORNER=.27;
+export function folded(c,img,w,h,f,paper){
+ const cut_=Math.min(w,h)*CORNER,X=w/2,Y=h/2,C=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([sx,sy])=>({P:[sx*X,sy*Y],A:[sx*(X-cut_),sy*Y],B:[sx*X,sy*(Y-cut_)]})),
+  body=[C[0].B,C[0].A,C[1].A,C[1].B,C[2].B,C[2].A,C[3].A,C[3].B],draw=()=>c.drawImage(img,-X,-Y,w,h);
+ c.save();path(c,body);c.clip();draw();c.restore();line(c,body,ink,2.4,true);
+ C.forEach(({P,A,B},i)=>{const k=f[i],Q=[lerp(P[0],A[0]+B[0]-P[0],k),lerp(P[1],A[1]+B[1]-P[1],k)],tri=[A,B,Q],up=Math.sin(Math.PI*k);
+  if(up>.05)fill(c,tri.map(p=>[p[0]+up*w*.035,p[1]+up*w*.06]),'rgba(51,35,26,.2)');
+  if(k<.5){c.save();path(c,tri);c.clip();                  // still the printed side, squeezed toward the crease
+    const mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2,a=Math.atan2(B[1]-A[1],B[0]-A[0]);c.translate(mx,my);c.rotate(a);c.scale(1,1-2*k);c.rotate(-a);c.translate(-mx,-my);draw();c.restore();
+    fill(c,tri,`rgba(51,35,26,${k*.4})`)}
+  else{fill(c,tri,paper);fill(c,tri,'rgba(255,255,255,.3)');fill(c,tri,`rgba(51,35,26,${.3-.2*k})`)}   // the back
+  line(c,tri,ink,2.4,true)})}
+
+// Then the sheet gathers into a ball: k 0 flat (corners folded) .. 1 ball, edges first, then the middle.
+// Points are 3D (x,y centred, z toward the eye) so the facets can be lit; rim is the silhouette.
+const N=5;
+export function wad(w,h,k,seed){
+ const R=rng(seed),D=Math.min(w,h),V=[],T=[],rim=[];
+ for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){
+  const x=i/N*2-1,y=j/N*2-1,ring=Math.max(Math.abs(x),Math.abs(y)),edge=ring>.99,
+   a=Math.atan2(y,x)+(R()-.5)*(edge?.24:.7)+(1-ring)*.8,d=D*(edge?.166+R()*.05+(R()<.25?.045:0):.165*ring*(.55+R()*.6)),
+   z=D*(.19*Math.sqrt(1-ring*ring*.85)+(R()-.5)*.13),start=edge?R()*.2:.2+R()*.15,e=ease(clamp((k-start)/(1-start))),
+   // flat position: the sheet with its corners folded away
+   over=Math.max(0,D*CORNER-(1-Math.abs(x))*w/2-(1-Math.abs(y))*h/2),fx=x*w/2-Math.sign(x)*over/2,fy=y*h/2-Math.sign(y)*over/2;
+  V.push({x:lerp(fx,Math.cos(a)*d,e),y:lerp(fy,Math.sin(a)*d,e),z:z*e,u:fx/w+.5,v:fy/h+.5})}
  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=j*(N+1)+i,b=a+1,d=a+N+1,e=d+1;if((i+j)%2)T.push([a,b,d],[b,e,d]);else T.push([a,b,e],[a,e,d])}
- const rim=[];for(let i=0;i<N;i++)rim.push(i);for(let j=0;j<N;j++)rim.push(j*(N+1)+N);for(let i=N;i>0;i--)rim.push(N*(N+1)+i);for(let j=N;j>0;j--)rim.push(j*(N+1));
- const out=rim.map(i=>V[i]);
- if(k>.02)line(c,out,WHITE,9,true);
- for(const t of T){const[A,B,C]=t.map(i=>V[i]),[a,b,d]=t.map(i=>U[i]),den=(b[0]-a[0])*(d[1]-a[1])-(d[0]-a[0])*(b[1]-a[1]),
-   m0=((B[0]-A[0])*(d[1]-a[1])-(C[0]-A[0])*(b[1]-a[1]))/den,m2=((C[0]-A[0])*(b[0]-a[0])-(B[0]-A[0])*(d[0]-a[0]))/den,
-   m1=((B[1]-A[1])*(d[1]-a[1])-(C[1]-A[1])*(b[1]-a[1]))/den,m3=((C[1]-A[1])*(b[0]-a[0])-(B[1]-A[1])*(d[0]-a[0]))/den,
-   mx=(A[0]+B[0]+C[0])/3,my=(A[1]+B[1]+C[1])/3,big=[A,B,C].map(p=>{const l=Math.hypot(p[0]-mx,p[1]-my)||1;return[p[0]+(p[0]-mx)/l,p[1]+(p[1]-my)/l]}),s=R();
-  c.save();path(c,big);c.clip();c.transform(m0,m1,m2,m3,A[0]-m0*a[0]-m2*a[1],A[1]-m1*a[0]-m3*a[1]);c.drawImage(img,0,0);c.restore();
-  if(k>.02){fill(c,[A,B,C],s<.5?`rgba(51,35,26,${k*s*.55})`:`rgba(255,255,255,${k*(s-.5)*.7})`);line(c,[A,B],`rgba(51,35,26,${k*.4})`,1.2)}}
- if(k>.02)line(c,out,ink,2.6,true)}
+ const high=t=>V[t[0]].z+V[t[1]].z+V[t[2]].z;T.sort((a,b)=>high(a)-high(b));
+ for(let i=0;i<N;i++)rim.push(i);for(let j=0;j<N;j++)rim.push(j*(N+1)+N);for(let i=N;i>0;i--)rim.push(N*(N+1)+i);for(let j=N;j>0;j--)rim.push(j*(N+1));
+ return{V,T,rim}}
+
+// Draw it, skinned with the picture img of the whole sheet. Flat cel tones, light from the upper left.
+export function drawWad(c,img,{V,T,rim},k,paper){
+ const out=rim.map(i=>[V[i].x,V[i].y]),show=Math.min(1,k*2.2);
+ line(c,out,WHITE,10,true);
+ c.save();path(c,out);c.clip();fill(c,out,paper);        // nothing pokes outside the silhouette
+ for(const t of T){const[A,B,C]=t.map(i=>V[i]),[a,b,d]=t.map(i=>[V[i].u*img.width,V[i].v*img.height]),
+   den=(b[0]-a[0])*(d[1]-a[1])-(d[0]-a[0])*(b[1]-a[1]);if(!den)continue;
+  const m0=((B.x-A.x)*(d[1]-a[1])-(C.x-A.x)*(b[1]-a[1]))/den,m2=((C.x-A.x)*(b[0]-a[0])-(B.x-A.x)*(d[0]-a[0]))/den,
+   m1=((B.y-A.y)*(d[1]-a[1])-(C.y-A.y)*(b[1]-a[1]))/den,m3=((C.y-A.y)*(b[0]-a[0])-(B.y-A.y)*(d[0]-a[0]))/den,
+   mx=(A.x+B.x+C.x)/3,my=(A.y+B.y+C.y)/3,big=[A,B,C].map(p=>{const l=Math.hypot(p.x-mx,p.y-my)||1;return[p.x+(p.x-mx)/l,p.y+(p.y-my)/l]});
+  // a triangle turned over shows the blank back of the paper
+  if(m0*m3-m1*m2>0){c.save();path(c,big);c.clip();c.transform(m0,m1,m2,m3,A.x-m0*a[0]-m2*a[1],A.y-m1*a[0]-m3*a[1]);c.drawImage(img,0,0);c.restore()}
+  else fill(c,big,paper);
+  const ux=B.x-A.x,uy=B.y-A.y,uz=B.z-A.z,vx=C.x-A.x,vy=C.y-A.y,vz=C.z-A.z,nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,
+   lit=Math.sign(nz||1)*(nx*-.5+ny*-.62+nz*.6)/(Math.hypot(nx,ny,nz)||1);
+  if(show>.05){c.globalAlpha=show;
+   if(lit>.84)fill(c,big,'rgba(255,255,255,.85)');else if(lit<=.56)fill(c,big,lit>.26?'rgba(51,35,26,.2)':'rgba(51,35,26,.46)');
+   line(c,[[A.x,A.y],[B.x,B.y],[C.x,C.y]],'rgba(51,35,26,.45)',1.3);c.globalAlpha=1}}
+ c.restore();
+ // a few deep creases bite in from the edge
+ const deep=seg(k,.55,.95);
+ if(deep){c.globalAlpha=deep;for(const[i,turn]of[[1,.6],[4,-.35],[7,-.55],[11,.5],[13,-.3],[17,.55]]){const[x,y]=out[i],co=Math.cos(turn),si=Math.sin(turn);
+   line(c,[[x,y],[(x*co-y*si)*.66,(x*si+y*co)*.66],[x*.42,y*.3],[x*.14,y*.2]],ink,2.2)}c.globalAlpha=1}
+ line(c,out,ink,3,true)}
 
 /* ---------- the corridor ---------- */
 // One-point perspective. The end wall has scale 1; each layer nearer the eye is r times bigger.
@@ -175,7 +214,7 @@ const PROPS={
  books:(c,s,w)=>{for(const[x,y,a,col]of[[-.55,-.26,1.1,lilac],[-.45,-.48,.96,red],[-.5,-.68,.9,mint]])stick(c,s,box(x,y,a,.22),col,w);stick(c,s,[[-.12,-.7],[-.18,-1.02],[.22,-1.02],[.16,-.7]],pink,w)}};
 function prop(c,cam,u,side,name){
  if(u<.2||u>cam.uw+.6)return;
- const q=cam.r**u,[x,y]=cam.at(side*.84,1,q),s=cam.fw*.165*q,w=clamp(.6*q,.9,3);
+ const q=cam.r**u,[x,y]=cam.at(side*.84,1,q),s=Math.min(cam.fw*.165*q,cam.fp*.45),w=clamp(.6*q,.9,3);
  fill(c,oval(x,y,s*.72,s*.17),SHADE);c.save();c.translate(x,y);c.lineJoin=c.lineCap='round';PROPS[name](c,s,w);c.restore()}
 const props=(c,cam,u,m,names)=>{prop(c,cam,u+.24,-1,names[m]);prop(c,cam,u+.24,1,names[(m+1)%3])};
 
@@ -352,7 +391,7 @@ const cardboard={
   if(u0<uw)for(const f of['L','R']){const P=panel(f,u0,u1);
    if(m%2)fill(c,quad(P,0,0,1,1),'#dbb785');
    wavy(c,P(.07,0),P(.07,1),C3,w*.8,40,w);line(c,[P(0,0),P(0,1)],ink,w*.8);
-   PRINT[(m+(f=='R'?1:0))%3](c,P,w)}
+   const clear=f=='L'?.33:.02;PRINT[(m+(f=='R'?1:0))%3](c,(s,t)=>P(clear+s*.65,t),w)}   // the next flap hides the near third
   if(u>.05){const q=r**u,z=lw(q),d=(m%2)*.025;
    for(const x of[-1,1])flap(c,cam,q,z,[[x,.1],[x*.9,.18+d],[x*.91,.8-d],[x,.9]],C2);
    flap(c,cam,q,z,[[-1,1],[-.86,.92],[.86,.92],[1,1]],C1);

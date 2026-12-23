@@ -110,6 +110,8 @@ const G={
  '→':[40,L(0,28,38,28),L(25,42,40,28,25,14)],
  '←':[40,L(2,28,40,28),L(15,42,0,28,15,14)],
 };
+// pairs that look gappy: left glyphs, right glyphs, how much closer (grid units)
+const KERN=[['T','acdegmnopqrsuvwxyz',9],['T','.,',10],['A','TVWY',7],['VWY','A',7],['VY','aeou',6],['W','aeo',4],['FP','.,',10],['F','aeo',4],['L','TVWY',9],['7','.,',9],['r','.,',6]];
 const ALIAS={'’':"'",'‘':"'",'“':'"','”':'"','–':'-','❤':'♥',' ':' ','−':'-'};
 const REQUIRED='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,!?\'":;-+×%/()#&=*♥';
 
@@ -202,6 +204,10 @@ segs.push({start:0xffff,end:0xffff,d:1});
 const sc=segs.length,es=Math.floor(Math.log2(sc)),cmap=W().u16(0).u16(1).u16(3).u16(1).u32(12).u16(4).u16(16+sc*8).u16(0).u16(sc*2).u16(2<<es).u16(es).u16(sc*2-(2<<es));
 for(const s of segs)cmap.u16(s.end);cmap.u16(0);for(const s of segs)cmap.u16(s.start);for(const s of segs)cmap.u16(s.d&65535);for(const s of segs)cmap.u16(0);
 
+const pairs=KERN.flatMap(([ls,rs,v])=>[...ls].flatMap(l=>[...rs].map(r=>[map.get(l.codePointAt(0)),map.get(r.codePointAt(0)),-v*U]))).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+const np=pairs.length,pe=Math.floor(Math.log2(np)),kern=W().u16(0).u16(1).u16(0).u16(14+np*6).u16(1).u16(np).u16(6<<pe).u16(pe).u16(np*6-(6<<pe));
+for(const[l,r,v]of pairs)kern.u16(l).u16(r).i16(v);
+
 const ASC=900,DESC=-260,winA=Math.max(ASC,bb[3]),winD=Math.max(-DESC,-bb[1]);
 const time=Math.floor((Date.UTC(2026,0,1)-Date.UTC(1904,0,1))/1000); // fixed, so rebuilding changes nothing
 const head=W().u32(0x10000).u32(0x10000).u32(0).u32(0x5F0F3CF5).u16(0x000B).u16(1000).u32(0).u32(time).u32(0).u32(time)
@@ -220,7 +226,7 @@ for(let i=0;i<10;i++)os2.u8(0);
 os2.u32(3).u32(0).u32(0).u32(0).tag('DOOD').u16(0x40).u16(codes[0]).u16(codes[codes.length-1]).i16(ASC).i16(DESC).i16(0).u16(winA).u16(winD)
  .u32(1).u32(0).i16(580).i16(800).u16(0).u16(32).u16(1);
 
-const tables={'OS/2':os2,cmap,glyf,head,hhea,hmtx,loca,maxp,name,post},tags=Object.keys(tables).sort();
+const tables={'OS/2':os2,cmap,glyf,head,hhea,hmtx,kern,loca,maxp,name,post},tags=Object.keys(tables).sort();
 const sum=b=>{let s=0;for(let i=0;i<b.length;i+=4)s=(s+((b[i]<<24)|((b[i+1]||0)<<16)|((b[i+2]||0)<<8)|(b[i+3]||0)))>>>0;return s};
 const n2=Math.floor(Math.log2(tags.length)),file=W().u32(0x10000).u16(tags.length).u16(16<<n2).u16(n2).u16(tags.length*16-(16<<n2));
 let pos=12+16*tags.length,headAt=0;
@@ -230,4 +236,4 @@ const adj=(0xB1B0AFBA-sum(file.b))>>>0;[24,16,8,0].forEach((s,i)=>file.b[headAt+
 assert.equal(sum(file.b),0xB1B0AFBA);
 mkdirSync(new URL('../assets/',import.meta.url),{recursive:true});
 writeFileSync(new URL('../assets/pen.ttf',import.meta.url),Buffer.from(file.b));
-console.log(`assets/pen.ttf: ${glyphs.length} glyphs, ${codes.length} code points, ${(file.b.length/1024).toFixed(1)} KB, most points ${maxPts}`);
+console.log(`assets/pen.ttf: ${glyphs.length} glyphs, ${codes.length} code points, ${np} kern pairs, ${(file.b.length/1024).toFixed(1)} KB, most points ${maxPts}`);

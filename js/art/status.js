@@ -62,31 +62,43 @@ export function statusOver(ctx,e,now,o={}){
   for(let i=0;i<spots.length;i++){const[px,py,k]=spots[i],f=Math.sin(t/85+i*2.4),g=Math.sin(t/57+i*1.3),s=big*k;
    ctx.save();ctx.translate(px,py*h);ctx.rotate(Math.sign(px)*(py<.3?.4:.12)+g*.1);ctx.scale(s*(1-f*.1),s*(1+f*.18));ctx.translate(0,-.06);put(ctx,F);ctx.restore()}}
  if(e.max>1&&!KINDS[e.kind]?.boss){const max=Math.round(e.max),hp=Math.max(0,Math.min(max,Math.ceil(e.hp))); // bosses: the HUD shows their hp
-  ctx.save();ctx.translate(0,h*.5+.015);
-  if(max>6){const len=w>1?.8:.56,k=hp?Math.max(1,Math.round(hp/max*32))/32:0;put(ctx,bit('bar'+k+'/'+w+shadow,res,len+.14,.22,x=>paintBar(x,len,k,shadow)))}
-  else put(ctx,bit('pips'+max+'/'+hp+shadow,res,max*.0925+.08,.18,x=>paintPips(x,max,hp,shadow)));ctx.restore()}
+  const z=Math.max(1,94/(res/(globalThis.devicePixelRatio||1))),R=Math.round(res*z);
+  ctx.save();ctx.translate(0,h*.5-.03-.046*(z-1));ctx.scale(z,z);
+  if(max>6){const len=w>1?.8:.56,k=hp?Math.max(1,Math.round(hp/max*32))/32:0;put(ctx,bit('bar'+k+'/'+w+shadow,R,len+.14,.22,x=>paintBar(x,len,k,shadow)))}
+  else put(ctx,bit('pips'+max+'/'+hp+shadow,R,max*.0925+.08,.18,x=>paintPips(x,max,hp,shadow)));ctx.restore()}
  if(e.wind>0){const s=back(calm?1:Math.min(1,e.wind*4))*big*.75;
   ctx.save();ctx.translate(away*(w/2-.07),-h/2-.02);ctx.scale(s,s);ctx.rotate(away*.14+(calm?0:Math.sin(now/70)*.07*e.wind));put(ctx,bit('bang'+shadow,Math.round(res*big),.54,.54,x=>paintBang(x,shadow)));ctx.restore()}}
 
 // Death: the picture tears into four jagged scraps that hop, spin, fall and shrink away.
 const cuts=new Map(),box=(line,pts)=>pts.forEach((p,i)=>i?line.lineTo(...p):line.moveTo(...p));
-// square monsters tear into quarters, long ones into four upright strips
-function scraps(w,h){const k=w+'/'+h;let c=cuts.get(k);if(c)return c;
+// square monsters tear into quarters, long ones into four upright strips. [top, middle] x of the upright tear,
+// moved for kinds whose shape left slivers (crab) or cut a hat in two (nurse)
+const SEAM={crab:[-.14,-.03,.17],nurse:[.23,.07,0]}; // ...and the height where the two tears cross
+function scraps(w,h,kind){const k=w+'/'+h+(SEAM[kind]?kind:'');let c=cuts.get(k);if(c)return c;
  const W=w/2+.45,H=h/2+.45,tear=new Path2D();let parts;
  if(w>h){const lines=[-.25,0,.25].map((u,n)=>Array.from({length:7},(_,i)=>[u*w+(i%2?.09:-.07)*(n%2?-1:1),-H+i*H/3])),edges=[[[-W,-H],[-W,H]],...lines,[[W,-H],[W,H]]];
   for(const l of lines)box(tear,l);
   parts=[0,1,2,3].map(n=>({P:sharp([...edges[n],...[...edges[n+1]].reverse()]),cx:(n-1.5)*.25*w,cy:0,sx:n<2?-1:1,sy:n%2?1:-1}))}
- else{const V=[[.02,-H],[-.09*w,-H*.42],[.06*w,-.23*h],[-.01,0],[-.1*w,.12*h],[.07*w,.27*h],[-.02,H]],
-   L=[[-W,.04],[-.33*w,-.07*h],[-.17*w,.07*h],[-.01,0],[.15*w,-.09*h],[.3*w,.06*h],[W,-.03]];
+ else{const[top,mid,my]=SEAM[kind]||[0,-.01,0],V=[[top+.02,-H],[top-.09*w*(SEAM[kind]?.4:1),-H*.42],[top+.06*w*(SEAM[kind]?.4:1),-.23*h],[mid,my],[mid-.09*w,my+.12*h],[mid+.08*w,my+.25*h],[mid,H]],
+   L=[[-W,my+.04],[-.33*w,my-.07*h],[-.17*w,my+.07*h],[mid,my],[.15*w,my-.09*h],[.3*w,my+.06*h],[W,my-.03]];
   for(const l of[V,L])box(tear,l);
   parts=[[[[-W,-H],...V.slice(0,4),...L.slice(0,3).reverse()],-1,-1],[[[W,-H],...L.slice(3).reverse(),...V.slice(0,3).reverse()],1,-1],
    [[[-W,H],...L.slice(0,4),...V.slice(4)],-1,1],[[[W,H],...V.slice(3).reverse(),...L.slice(4)],1,1]].map(([p,sx,sy])=>({P:sharp(p),cx:sx*.21*w,cy:sy*.21*h,sx,sy}))}
- const skin=new Path2D();skin.ellipse(0,0,.43*w,(w>h?.3:.45)*h,0,0,TAU);c={parts,skin,tear};cuts.set(k,c);return c}
+ c={parts,tear};cuts.set(k,c);return c}
+const tornCache=new WeakMap();
+// white paper edge with an ink line, only where the picture has pixels
+function torn(img,bw,bh,tear){let c=tornCache.get(img);if(c)return c;
+ c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);
+ x.globalCompositeOperation='source-atop';x.translate(c.width/2,c.height/2);x.scale(c.width/bw,c.height/bh);x.lineJoin=x.lineCap='round';
+ x.strokeStyle='#fff';x.lineWidth=.12;x.stroke(tear);x.strokeStyle=PAL.ink;x.lineWidth=.03;x.stroke(tear);tornCache.set(img,c);return c}
 export function death(ctx,e,now,draw,o={}){
  const t=Math.min(1,(e.dt||0)/600);if(t>=1)return;
- const w=e.w||1,h=e.h||1,{parts,skin,tear}=scraps(w,h),calm=settings.calm?.3:1,size=1-t*t*t,wide=w>h;
+ const w=e.w||1,h=e.h||1,{parts,tear}=scraps(w,h,e.kind),calm=settings.calm?.3:1,wide=w>h,
+  apart=1-(1-t)**2,size=t<.55?1:1-((t-.55)/.45)**2; // split fast, stay big, then shrink
+ // draw() puts one cached picture on ctx: hand it the torn copy of that picture instead
+ const own=ctx.drawImage;ctx.drawImage=(img,x,y,bw,bh)=>own.call(ctx,torn(img,bw,bh,tear),x,y,bw,bh);
  parts.forEach((q,i)=>{const{cx,cy}=q,up=(q.sy<0?1.25:.7)+(i%3)*.15;
   // long strips hop and tip over near where they were; quarters fly apart
-  const x=(wide?(i-1.5)*.4:q.sx*(.55+(i&1)*.2)*w)*t*calm,y=(-up*t+(q.sy<0?2.3:1.7)*t*t)*h*.8*calm+q.sy*.06*t,r=q.sx*(i>1?-1:1)*(wide?.8+i*.2:2.2+i*.5)*t*calm;
-  ctx.save();ctx.translate(cx+x,cy+y);ctx.rotate(r);ctx.scale(size,size);ctx.translate(-cx,-cy);ctx.clip(q.P);draw();
-  ctx.clip(skin);ctx.lineJoin=ctx.lineCap='round';ctx.strokeStyle='#fff';ctx.lineWidth=.07;ctx.stroke(tear);ctx.restore()})}
+  const x=(wide?(i-1.5)*.4:q.sx*(.55+(i&1)*.2)*w)*apart*calm,y=(-up*t+(q.sy<0?2.3:1.7)*t*t)*h*.8*calm+q.sy*.06*t,r=q.sx*(i>1?-1:1)*(wide?.6+i*.15:1.3+i*.3)*t*calm; // gentle spin: the baked shadow turns with the scrap
+  ctx.save();ctx.translate(cx+x,cy+y);ctx.rotate(r);ctx.scale(size,size);ctx.translate(-cx,-cy);ctx.clip(q.P);draw();ctx.restore()});
+ delete ctx.drawImage}
