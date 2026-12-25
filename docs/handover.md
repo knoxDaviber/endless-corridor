@@ -58,3 +58,8 @@ Owner's review: creatures did not fight back, attacks were unreadable, bosses ju
 
 ## Open decisions
 - YuE2 is CC BY-NC: replace the music before selling the game.
+
+## Web fixes (2026-12-25)
+- The game starts when the browser blocks site data (`js/state.js`: even reading `localStorage` throws there). Before, the page stayed almost blank.
+- Paused, it draws one picture and rests (`rested` in `js/main.js`); a new size, coming back to the tab and `contextrestored` draw it once more. Anything new that changes the picture while paused must reset `rested`.
+- `share.jpg` + tags: a shared link shows a picture. Checked in headless Firefox, not on a real phone.

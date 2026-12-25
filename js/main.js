@@ -51,7 +51,7 @@ on('over',()=>sfx.over());
 on('stamp',()=>sfx.stamp());
 on('wave',p=>{clearFx();hits.clear();const b=p.boss&&p.es[0];if(b){sfx.rage();jolt(1);talk(b,'in');emit('toast',KINDS[b.kind].n+'!',true)}});
 
-let last=0,state='',landed=false;
+let last=0,state='',landed=false,rested=false;
 // one frame. hold: draw without moving time on (dev page). Returns dt.
 export function step(now,hold){
  const dt=Math.max(0,Math.min(50,now-last));last=now;
@@ -60,11 +60,15 @@ export function step(now,hold){
  if(!hold&&G.state!='pause')updateFx(dt);
  if(G.state!=state){state=G.state;if(state=='turn'){sfx.turn();landed=false}}
  if(state=='turn'&&!landed&&G.turn>=.82){landed=true;sfx.leaf()}
- draw(now,state=='pause'?0:dt);
+ const still=state=='pause'&&!hold;                 // paused: one picture is enough, drawing on only warms the phone
+ if(!still||!rested)draw(now,still?0:dt);
+ rested=still;
  return dt}
 
 resize();
-new ResizeObserver(resize).observe(cv.parentElement);
+const again=()=>{rested=false};                          // the picture may be gone: draw it once more
+new ResizeObserver(()=>{resize();again()}).observe(cv.parentElement);
+document.addEventListener('visibilitychange',again);cv.addEventListener('contextrestored',again);
 if(!('dev'in document.documentElement.dataset)){          // dev/world.html drives the loop itself
  const[hud,pen]=await Promise.all([import('./ui.js'),import('./input.js')]);
  hud.initUI?.();pen.initInput(cv);
